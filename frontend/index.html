@@ -1,44 +1,125 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light">
-  <meta name="theme-color" content="#fafbf8">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#ffffff">
   <meta name="study-api-base" content="">
-  <title>自习室</title>
-  <link rel="stylesheet" href="styles.css">
+  <title>自习室 · 个人学习助手</title>
+  <link rel="icon" type="image/png" href="assets/icon.png">
+  <script>
+    (function () {
+      try {
+        var saved = JSON.parse(localStorage.getItem('lili-study-v1') || 'null');
+        var theme = saved && (saved.theme === 'dark' || saved.theme === 'light') ? saved.theme : 'light';
+        document.documentElement.setAttribute('data-theme', theme);
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.content = theme === 'dark' ? '#0b0b0d' : '#ffffff';
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="styles.css?v=2">
   <script defer src="vendor/fflate.js"></script>
-  <script defer src="icons.js"></script>
-  <script defer src="materials.js"></script>
-  <script defer src="demo.js"></script>
-  <script defer src="api.js"></script>
-  <script defer src="app.js"></script>
+  <script defer src="icons.js?v=2"></script>
+  <script defer src="materials.js?v=2"></script>
+  <script defer src="demo.js?v=2"></script>
+  <script defer src="api.js?v=2"></script>
+  <script defer src="pet.js?v=2"></script>
+  <script defer src="app.js?v=2"></script>
 </head>
 <body>
+  <!-- Minimalist Animated Splash Screen -->
+  <div id="splash-screen" class="splash" role="dialog" aria-modal="true" aria-label="欢迎进入自习室">
+    <div class="splash-inner">
+      <div class="splash-stage" aria-hidden="true">
+        <svg class="splash-constellation" viewBox="0 0 280 120" width="280" height="120">
+          <path class="splash-line l1" d="M44 74 Q92 32 140 58" />
+          <path class="splash-line l2" d="M140 58 Q188 84 236 46" />
+          <circle class="splash-node n1" cx="44" cy="74" r="5" />
+          <circle class="splash-node n2" cx="140" cy="58" r="6" />
+          <circle class="splash-node n3" cx="236" cy="46" r="5" />
+        </svg>
+        <div class="splash-mascot">
+          <svg viewBox="0 0 80 80" width="76" height="76">
+            <defs>
+              <linearGradient id="splash-coat" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stop-color="#FFB97A" />
+                <stop offset="100%" stop-color="#F29552" />
+              </linearGradient>
+            </defs>
+            <g class="splash-mascot-bob">
+              <path d="M19 34 L15 15 Q14.5 11 18.5 13 L33 23 Z" fill="url(#splash-coat)" />
+              <path d="M20.5 29 L18.5 18 L28 24.5 Z" fill="#FFE6D1" />
+              <path d="M61 34 L65 15 Q65.5 11 61.5 13 L47 23 Z" fill="url(#splash-coat)" />
+              <path d="M59.5 29 L61.5 18 L52 24.5 Z" fill="#FFE6D1" />
+              <path d="M16 45 C16 27 26 20 40 20 C54 20 64 27 64 45 C64 59 54 66 40 66 C26 66 16 59 16 45 Z" fill="url(#splash-coat)" />
+              <path d="M19 49 C19 42 28 39 40 43 C52 39 61 42 61 49 C61 60 51 65 40 65 C29 65 19 60 19 49 Z" fill="#FFF7EE" />
+              <ellipse cx="24.5" cy="47.5" rx="3.8" ry="2.1" fill="#F27D68" opacity="0.4" />
+              <ellipse cx="55.5" cy="47.5" rx="3.8" ry="2.1" fill="#F27D68" opacity="0.4" />
+              <g class="pet-eyes-blink">
+                <circle cx="31" cy="41.5" r="3.5" fill="#241D1B" />
+                <circle cx="49" cy="41.5" r="3.5" fill="#241D1B" />
+                <circle cx="32.2" cy="40.1" r="1.25" fill="#FFFFFF" />
+                <circle cx="50.2" cy="40.1" r="1.25" fill="#FFFFFF" />
+              </g>
+              <ellipse cx="40" cy="44.8" rx="2.1" ry="1.5" fill="#3A2A24" />
+              <path d="M36.5 47.4q3.5 3.2 7 0" fill="none" stroke="#3A2A24" stroke-width="1.8" stroke-linecap="round" />
+            </g>
+          </svg>
+        </div>
+      </div>
+      <div class="splash-copy">
+        <span class="splash-kicker">AI Study Workspace</span>
+        <h1>自习室</h1>
+        <p>提问 · 原文溯源 · 知识图谱 · 伴读成长</p>
+      </div>
+      <div class="splash-bar" aria-hidden="true"><span></span></div>
+      <button type="button" class="splash-skip" id="splash-enter">立即进入</button>
+    </div>
+  </div>
+
+  <!-- Main 3-Column Adaptive Workspace -->
   <div id="shell" class="shell">
-    <aside id="sidebar" class="sidebar" aria-label="课程与对话">
-      <button class="brand" data-action="home">
-        <span id="brand-icon" class="brand-icon" aria-hidden="true"></span>
-        <strong>自习室</strong>
-      </button>
-      <div id="sidebar-content"></div>
+    <aside id="sidebar" class="sidebar" aria-label="课程与对话导航">
+      <div class="sidebar-top">
+        <button type="button" class="brand" data-action="home" title="返回全部课程">
+          <span id="brand-icon" class="brand-icon" aria-hidden="true"></span>
+          <span class="brand-text"><strong>自习室</strong><small>AI 个人学习助手</small></span>
+        </button>
+        <button type="button" class="icon-button sidebar-collapse-btn" data-action="toggle-sidebar" aria-label="收起侧边栏" title="收起侧边栏">
+          <span id="sidebar-collapse-icon"></span>
+        </button>
+      </div>
+      <div id="sidebar-content" class="sidebar-scroll"></div>
       <div class="sidebar-footer">
-        <span class="user-avatar">学</span>
-        <span><strong>我的空间</strong><small id="workspace-mode">本地工作区</small></span>
+        <button type="button" class="user-card" data-action="settings" title="个人空间、API 与 21 表架构">
+          <span class="user-avatar" id="user-avatar">学</span>
+          <span class="user-meta">
+            <strong id="user-nickname">学习探索者</strong>
+            <small id="workspace-mode">离线 Mock 模式</small>
+          </span>
+          <span class="user-gear" id="user-gear-icon" aria-hidden="true"></span>
+        </button>
       </div>
     </aside>
+
     <div class="workspace">
       <header id="topbar" class="topbar"></header>
       <main id="workspace-content" class="workspace-content"></main>
     </div>
+
     <aside id="inspector" class="inspector" aria-label="学习线索"></aside>
-    <button id="scrim" class="scrim" data-action="close-drawer" aria-label="关闭侧边栏" hidden></button>
+    <button type="button" id="scrim" class="scrim" data-action="close-drawer" aria-label="关闭侧边栏" hidden></button>
   </div>
+
+  <!-- Interactive Floating Desktop Pet -->
+  <div id="study-pet" class="pet-layer" aria-live="polite"></div>
+
   <dialog id="dialog" aria-labelledby="dialog-title">
     <div id="dialog-content"></div>
   </dialog>
   <input type="file" id="files" accept=".pdf,.pptx,.docx,.txt,.md" multiple hidden>
-  <div id="toast" class="toast" role="status" hidden></div>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 </body>
 </html>
