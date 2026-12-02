@@ -1,13 +1,16 @@
 import logging
 import re
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Annotated
 
 import httpx
 import jwt
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from psycopg import OperationalError, errors
 from psycopg.rows import dict_row
@@ -17,15 +20,17 @@ from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import UploadFile
 from starlette.formparsers import MultiPartException, MultiPartParser
 
-from . import store
+from . import provider_settings, store
 from .config import JWT_AUDIENCE, MAX_UPLOAD_BYTES, Settings
 from .documents import extract, stage
 from .models import Models
+from .provider_settings import ModelSettingsRequest
 
 logger = logging.getLogger(__name__)
 ID_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$"
 BrowserID = Annotated[str, StringConstraints(pattern=ID_PATTERN)]
 bearer = HTTPBearer(auto_error=False)
+SETTINGS_ASSETS = Path(__file__).parent / "settings_page"
 
 
 class AnswerRequest(BaseModel):
@@ -55,7 +60,7 @@ def create_app(settings: Settings | None = None):
                 kwargs={"row_factory": dict_row, "connect_timeout": 3},
                 open=True,
             ) as pool,
-            httpx.Client(timeout=15, trust_env=False) as client,
+            httpx.Client(timeout=15, trust_env=False, follow_redirects=False) as client,
         ):
             app.state.pool = pool
             app.state.models = Models(settings, client)
@@ -65,7 +70,7 @@ def create_app(settings: Settings | None = None):
     app.add_middleware(
         CORSMiddleware,
         allow_origins=list(settings.cors_origins),
-        allow_methods=["GET", "POST"],
+        allow_methods=["GET", "POST", "PUT", "DELETE"],
         allow_headers=["Content-Type", "Authorization"],
     )
 
@@ -77,6 +82,12 @@ def create_app(settings: Settings | None = None):
     async def db_unavailable(_request, exc):
         logger.warning("Database unavailable (%s)", type(exc).__name__)
         return JSONResponse({"detail": "Database unavailable or schema not initialized"}, status_code=503)
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error(request, exc):
+        if request.url.path.rstrip("/") == "/api/v1/model-settings":
+            return JSONResponse({"detail": "请检查 API 地址、模型名称和 API Key。"}, status_code=422)
+        return await request_validation_exception_handler(request, exc)
 
     def user_id(
         request: Request, credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)]
@@ -110,11 +121,63 @@ def create_app(settings: Settings | None = None):
             raise unauthorized
         return principal
 
+    def settings_owner(owner: Annotated[int, Depends(user_id)]):
+        if settings.demo_user_id is not None:
+            raise HTTPException(403, "个人模型设置需要以 JWT 模式启动 ClueDesk。")
+        return owner
+
+    @app.get("/model-settings", include_in_schema=False)
+    def model_settings_page():
+        return FileResponse(
+            SETTINGS_ASSETS / "index.html",
+            headers={
+                "Cache-Control": "no-store",
+                "Referrer-Policy": "no-referrer",
+                "Content-Security-Policy": "default-src 'none'; script-src 'self'; connect-src 'self'; "
+                "style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
+            },
+        )
+
+    @app.get("/model-settings.js", include_in_schema=False)
+    def model_settings_script():
+        return FileResponse(
+            SETTINGS_ASSETS / "settings.js",
+            media_type="text/javascript",
+            headers={
+                "X-Content-Type-Options": "nosniff",
+            },
+        )
+
+    @app.get("/api/v1/model-settings")
+    def model_status(request: Request, response: Response, owner: Annotated[int, Depends(settings_owner)]):
+        response.headers["Cache-Control"] = "no-store"
+        with request.app.state.pool.connection() as conn:
+            return provider_settings.status(conn, owner, settings)
+
+    @app.put("/api/v1/model-settings")
+    def save_model(
+        payload: ModelSettingsRequest,
+        request: Request,
+        response: Response,
+        owner: Annotated[int, Depends(settings_owner)],
+    ):
+        response.headers["Cache-Control"] = "no-store"
+        with request.app.state.pool.connection() as conn:
+            return provider_settings.save(conn, owner, payload, settings)
+
+    @app.delete("/api/v1/model-settings", status_code=204)
+    def delete_model(request: Request, owner: Annotated[int, Depends(settings_owner)]):
+        with request.app.state.pool.connection() as conn:
+            provider_settings.remove(conn, owner)
+        return Response(status_code=204, headers={"Cache-Control": "no-store"})
+
     @app.get("/api/v1/health")
     def health(request: Request, _owner: Annotated[int, Depends(user_id)]):
         with request.app.state.pool.connection() as conn:
             conn.execute("SELECT 1 FROM cluedesk.browser_answer LIMIT 0")
             conn.execute("SELECT embedding FROM material_chunk LIMIT 0")
+            if settings.demo_user_id is None:
+                conn.execute("SELECT 1 FROM cluedesk.user_model LIMIT 0")
         return {"status": "ok"}
 
     def upload_material(request, owner, project_id, material_id, file):
@@ -198,16 +261,17 @@ def create_app(settings: Settings | None = None):
             cached = store.saved_answer(
                 conn, conversation, payload.messageId, payload.question, payload.materialId
             )
-            previous = store.history(conn, conversation) if cached is None else []
-        if cached is not None:
-            return cached
+            if cached is not None:
+                return cached
+            provider = provider_settings.chat_provider(conn, owner, settings)
+            previous = store.history(conn, conversation)
 
         (vector,) = models.embed(
             ["Instruct: Retrieve course material relevant to the question\nQuery: " + payload.question]
         )
         with pool.connection() as conn:
             sources = store.search(conn, owner, project, scoped, payload.materialId, vector)
-        body, citations = models.answer(payload.question, previous, sources)
+        body, citations = models.answer(payload.question, previous, sources, provider)
         with pool.connection() as conn:
             return store.save_answer(
                 conn,
@@ -217,7 +281,7 @@ def create_app(settings: Settings | None = None):
                 payload.materialId,
                 body,
                 citations,
-                settings.chat_model,
+                provider.model,
             )
 
     return app

@@ -6,7 +6,7 @@ import re
 import httpx
 from fastapi import HTTPException
 
-from .config import EMBEDDING_DIMENSIONS, EMBEDDING_MODEL, Settings
+from .config import EMBEDDING_DIMENSIONS, EMBEDDING_MODEL, ChatProvider, Settings
 
 logger = logging.getLogger(__name__)
 CITATION_MARKER = re.compile(r"\[\[(\d{1,6})\]\]|\[(\d{1,6})\]")
@@ -48,10 +48,10 @@ class Models:
                 raise HTTPException(502, "Expected normalized 1024-dimensional embeddings")
         return [json.dumps(vector, separators=(",", ":")) for vector in vectors]
 
-    def answer(self, question: str, history: list[dict], sources: list[dict]) -> tuple[str, list[dict]]:
-        headers = None
-        if self.settings.chat_key:
-            headers = {"Authorization": f"Bearer {self.settings.chat_key}"}
+    def answer(
+        self, question: str, history: list[dict], sources: list[dict], provider: ChatProvider
+    ) -> tuple[str, list[dict]]:
+        headers = {"Authorization": f"Bearer {provider.api_key}"} if provider.api_key else None
         materials = [
             {"id": i, "title": source["title"], "text": source["quoted"]}
             for i, source in enumerate(sources, 1)
@@ -73,8 +73,8 @@ class Models:
             },
         ]
         data = self.post(
-            self.settings.chat_url + "/chat/completions",
-            {"model": self.settings.chat_model, "messages": messages, "stream": False, "max_tokens": 1200},
+            provider.base_url + "/chat/completions",
+            {"model": provider.model, "messages": messages, "stream": False, "max_tokens": 1200},
             25.0,
             headers,
         )

@@ -11,6 +11,7 @@ from uuid import uuid4
 import httpx
 import jwt
 import psycopg
+from cryptography.fernet import Fernet
 from docx import Document
 from fastapi.testclient import TestClient
 from pptx import Presentation
@@ -22,6 +23,11 @@ from .main import create_app
 
 TEST_DSN = os.getenv("CLUEDESK_TEST_DATABASE_URL")
 ORIGIN = "http://127.0.0.1:5500"
+MODEL_SETTINGS = "/api/v1/model-settings"
+PROVIDERS = (
+    {"baseUrl": "https://api.deepseek.com/v1", "model": "deepseek-chat", "apiKey": "fixture-deepseek-key"},
+    {"baseUrl": "https://api.openai.com/v1", "model": "gpt-4.1-mini", "apiKey": "fixture-openai-key"},
+)
 
 
 @unittest.skipUnless(TEST_DSN, "Set CLUEDESK_TEST_DATABASE_URL to a migrated test database")
@@ -29,6 +35,7 @@ class IntegrationTest(unittest.TestCase):
     def setUp(self):
         self.file_root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.secret = uuid4().hex + uuid4().hex
+        self.cipher = Fernet(Fernet.generate_key())
         self.users = [self.new_user(), self.new_user()]
         self.app = create_app(
             Settings(
@@ -36,11 +43,9 @@ class IntegrationTest(unittest.TestCase):
                 self.file_root,
                 (ORIGIN,),
                 "http://ollama.test",
-                "http://chat.test/v1",
-                "test-key",
-                "test-model",
                 self.secret,
                 None,
+                model_cipher=self.cipher,
             )
         )
         self.client = self.enterContext(TestClient(self.app))
@@ -48,6 +53,12 @@ class IntegrationTest(unittest.TestCase):
         self.app.state.models.client = provider
         self.model_failure = False
         self.model_calls = []
+        self.completions = []
+
+    def set_models(self):
+        for index, config in enumerate(PROVIDERS):
+            response = self.client.put(MODEL_SETTINGS, headers=self.auth(index), json=config)
+            self.assertEqual(response.status_code, 200, response.text)
 
     def new_user(self):
         name = "cluedesk-test-" + uuid4().hex
@@ -82,6 +93,7 @@ class IntegrationTest(unittest.TestCase):
         data = json.loads(request.content)
         self.model_calls.append(request.url.path)
         if request.url.path == "/api/embed":
+            self.assertNotIn("Authorization", request.headers)
             self.assertEqual(data["model"], EMBEDDING_MODEL)
             self.assertEqual(data["dimensions"], 1024)
             vectors = []
@@ -92,7 +104,7 @@ class IntegrationTest(unittest.TestCase):
             return httpx.Response(200, json={"embeddings": vectors})
 
         self.assertEqual(request.url.path, "/v1/chat/completions")
-        self.assertEqual(request.headers["authorization"], "Bearer test-key")
+        self.completions.append((request.url.host, data["model"], request.headers["authorization"]))
         if self.model_failure:
             return httpx.Response(503)
         sources = json.loads(data["messages"][-1]["content"])["sources"]
@@ -121,6 +133,7 @@ class IntegrationTest(unittest.TestCase):
         )
 
     def test_upload_retrieval_and_idempotency(self):
+        self.set_models()
         normalized = "第三范式限制非主属性的传递依赖。"
         first = self.upload(normalized.encode())
         self.assertEqual(first.status_code, 200, first.text)
@@ -159,6 +172,7 @@ class IntegrationTest(unittest.TestCase):
         self.assertEqual((self.file_root / rows[0][0]).read_text(), normalized)
 
     def test_auth_cors_isolation_and_provider_retry(self):
+        self.set_models()
         self.assertEqual(self.client.get("/api/v1/health").status_code, 401)
         self.assertEqual(self.client.get("/api/v1/health", headers=self.auth()).json(), {"status": "ok"})
         preflight = self.client.options(
@@ -191,6 +205,66 @@ class IntegrationTest(unittest.TestCase):
                 (self.users[0],),
             ).fetchone()[0]
         self.assertEqual(count, 2)
+
+    def test_user_model_binding_and_isolated_dispatch(self):
+        self.assertEqual(self.client.get(MODEL_SETTINGS).status_code, 401)
+        self.assertEqual(self.answer().status_code, 409)
+        self.assertEqual(self.model_calls, [])
+        for api_url in (
+            "http://localhost:11434/v1",
+            "https://api.deepseek.com@localhost/v1",
+            "https://api.deepseek.com/v1/elsewhere",
+            "https://api.deepseek.com/v1?next=a",
+        ):
+            bad = self.client.put(
+                MODEL_SETTINGS, headers=self.auth(), json={**PROVIDERS[0], "baseUrl": api_url}
+            )
+            self.assertEqual(bad.status_code, 422)
+            self.assertNotIn(PROVIDERS[0]["apiKey"], bad.text)
+
+        too_long = "private-" * 600
+        bad = self.client.put(MODEL_SETTINGS, headers=self.auth(), json={**PROVIDERS[0], "apiKey": too_long})
+        self.assertEqual(bad.status_code, 422)
+        self.assertNotIn("private-", bad.text)
+        self.set_models()
+        with ThreadPoolExecutor(2) as workers:
+            responses = list(workers.map(lambda user: self.answer(user=user), range(2)))
+        self.assertTrue(all(response.status_code == 200 for response in responses))
+        self.assertCountEqual(
+            self.completions,
+            [
+                ("api.deepseek.com", "deepseek-chat", f"Bearer {PROVIDERS[0]['apiKey']}"),
+                ("api.openai.com", "gpt-4.1-mini", f"Bearer {PROVIDERS[1]['apiKey']}"),
+            ],
+        )
+
+        with psycopg.connect(TEST_DSN) as conn:
+            ciphertext = conn.execute(
+                "SELECT encrypted_api_key FROM cluedesk.user_model WHERE user_id = %s", (self.users[0],)
+            ).fetchone()[0]
+        self.assertNotIn(PROVIDERS[0]["apiKey"].encode(), ciphertext)
+        self.assertEqual(self.cipher.decrypt(ciphertext).decode(), PROVIDERS[0]["apiKey"])
+        status = self.client.get(MODEL_SETTINGS, headers=self.auth()).json()
+        self.assertEqual(status["model"], "deepseek-chat")
+        self.assertNotIn("apiKey", status)
+
+        replacement = self.client.put(
+            MODEL_SETTINGS,
+            headers=self.auth(),
+            json={
+                **PROVIDERS[0],
+                "apiKey": "rotated-key",
+            },
+        )
+        self.assertEqual(replacement.status_code, 200, replacement.text)
+        self.assertNotIn("rotated-key", replacement.text)
+        self.assertEqual(self.answer(message="rotated").status_code, 200)
+        self.assertEqual(self.completions[-1][2], "Bearer rotated-key")
+        self.assertEqual(self.client.delete(MODEL_SETTINGS, headers=self.auth()).status_code, 204)
+        self.assertFalse(self.client.get(MODEL_SETTINGS, headers=self.auth()).json()["configured"])
+        self.assertEqual(self.answer(message="deleted").status_code, 409)
+        self.assertEqual(self.answer(message="other-user", user=1).status_code, 200)
+        self.assertEqual(self.completions[-1][0], "api.openai.com")
 
     def test_document_formats_and_invalid_uploads(self):
         document = Document()
