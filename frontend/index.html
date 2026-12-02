@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#fafbf8">
+  <meta name="study-api-base" content="">
+  <title>自习室</title>
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="vendor/fflate.js"></script>
+  <script defer src="icons.js"></script>
+  <script defer src="materials.js"></script>
+  <script defer src="demo.js"></script>
+  <script defer src="api.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <div id="shell" class="shell">
+    <aside id="sidebar" class="sidebar" aria-label="课程与对话">
+      <button class="brand" data-action="home">
+        <span id="brand-icon" class="brand-icon" aria-hidden="true"></span>
+        <strong>自习室</strong>
+      </button>
+      <div id="sidebar-content"></div>
+      <div class="sidebar-footer">
+        <span class="user-avatar">学</span>
+        <span><strong>我的空间</strong><small id="workspace-mode">本地工作区</small></span>
+      </div>
+    </aside>
+    <div class="workspace">
+      <header id="topbar" class="topbar"></header>
+      <main id="workspace-content" class="workspace-content"></main>
+    </div>
+    <aside id="inspector" class="inspector" aria-label="学习线索"></aside>
+    <button id="scrim" class="scrim" data-action="close-drawer" aria-label="关闭侧边栏" hidden></button>
+  </div>
+  <dialog id="dialog" aria-labelledby="dialog-title">
+    <div id="dialog-content"></div>
+  </dialog>
+  <input type="file" id="files" accept=".pdf,.pptx,.docx,.txt,.md" multiple hidden>
+  <div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>

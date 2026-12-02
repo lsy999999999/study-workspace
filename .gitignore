@@ -1,0 +1,10 @@
+.DS_Store
+__pycache__/
+*.py[cod]
+node_modules/
+.env
+.env.*
+/*.pptx
+/*.docx
+/*.drawio
+/执行步骤.png
