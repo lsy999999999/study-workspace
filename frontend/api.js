@@ -2,6 +2,7 @@
 
 const StudyAPI = (() => {
   const overrideKey = 'study-api-base-override';
+  const tokenKey = 'study-api-token-override';
 
   function readMetaBase() {
     const configured = document.querySelector('meta[name="study-api-base"]')?.content.trim();
@@ -25,13 +26,38 @@ const StudyAPI = (() => {
     return getBase();
   }
 
+  function getToken() {
+    try {
+      return localStorage.getItem(tokenKey)?.trim() || '';
+    } catch {
+      return '';
+    }
+  }
+
+  function setToken(token) {
+    const cleaned = String(token || '').trim();
+    try {
+      if (cleaned) localStorage.setItem(tokenKey, cleaned);
+      else localStorage.removeItem(tokenKey);
+    } catch { /* ignore storage errors */ }
+    return getToken();
+  }
+
+  function buildHeaders(json = true, customToken = null) {
+    const headers = {};
+    if (json) headers['Content-Type'] = 'application/json';
+    const token = customToken !== null ? String(customToken).trim() : getToken();
+    if (token) headers['Authorization'] = token.startsWith('Bearer ') ? token : `Bearer ${token}`;
+    return Object.keys(headers).length ? headers : undefined;
+  }
+
   async function request(path, { method = 'POST', body, json = true, timeoutMs = 45000 } = {}) {
     const base = getBase();
     if (!base) throw new Error('当前处于离线模式，未配置后端 API 地址');
     const response = await fetch(base + path, {
       method,
       credentials: 'same-origin',
-      headers: json ? { 'Content-Type': 'application/json' } : undefined,
+      headers: buildHeaders(json),
       body: body === undefined ? undefined : (json ? JSON.stringify(body) : body),
       signal: AbortSignal.timeout(timeoutMs),
     });
@@ -81,20 +107,34 @@ const StudyAPI = (() => {
         materialId: materialId || null,
       },
     });
-    if (typeof data.body !== 'string' || !data.body.trim() || !Array.isArray(data.citations)) {
-      throw new Error('答复响应格式有误');
+    if (typeof data.body !== 'string' || !data.body.trim()) {
+      throw new Error('答复响应缺少 body 文本');
     }
+    const rawCitations = Array.isArray(data.citations) ? data.citations : [];
     const order = new Set();
-    const citations = data.citations.slice(0, 30).map(item => {
+    const citations = rawCitations.slice(0, 30).flatMap((item, index) => {
+      const displayOrder = Number.isSafeInteger(item?.order) && item.order >= 1 ? item.order : (index + 1);
+      if (order.has(displayOrder)) return [];
       const material = course.materials.find(source => source.id === item?.materialId);
-      const chunk = material?.chunks.find(chunk => chunk.no === item.chunkNo);
-      if (!chunk || !Number.isSafeInteger(item.order) || item.order < 1 || order.has(item.order)
-        || (materialId && item.materialId !== materialId)) {
-        throw new Error('答复引用与课程资料不匹配');
+      const chunk = material?.chunks.find(c => c.no === item?.chunkNo);
+      if (material && chunk && (!materialId || item.materialId === materialId)) {
+        order.add(displayOrder);
+        return [{ materialId: material.id, chunkNo: chunk.no, order: displayOrder, quoted: item.quoted || chunk.text }];
       }
-      order.add(item.order);
-      return { materialId: material.id, chunkNo: chunk.no, order: item.order, quoted: chunk.text };
+      // Graceful fallback when backend cites a DB material not cached locally yet
+      if (typeof item?.quoted === 'string' && item.quoted.trim()) {
+        order.add(displayOrder);
+        return [{
+          materialId: item.materialId || 'remote',
+          chunkNo: Number.isSafeInteger(item.chunkNo) ? item.chunkNo : 1,
+          order: displayOrder,
+          quoted: item.quoted.slice(0, 2400),
+          remoteTitle: item.title || item.materialName || '后端资料原文',
+        }];
+      }
+      return [];
     }).sort((first, second) => first.order - second.order);
+
     const pointId = Demo.point(course, data.pointId)?.id
       || course.customPoints?.find(item => item.id === data.pointId)?.id;
     return {
@@ -107,6 +147,7 @@ const StudyAPI = (() => {
 
   // Optional REST hooks reserved for full 21-table PostgreSQL backend integration
   const endpoints = {
+    health: 'GET /health (连通性检查)',
     materials: 'POST /materials (teaching_material + material_chunk + qwen3-embedding:0.6b)',
     answers: 'POST /answers (chat_message + message_citation + message_knowledge_point)',
     projects: 'GET/POST/DELETE /projects (study_project)',
@@ -117,13 +158,36 @@ const StudyAPI = (() => {
     search: 'POST /projects/:id/search (pgvector HNSW cosine Top-K + SQL filter)',
   };
 
-  async function healthCheck() {
-    if (!getBase()) return { ok: false, mode: 'local', message: '离线 Mock 模式' };
+  async function healthCheck(customBase = null, customToken = null) {
+    const targetBase = (customBase !== null ? String(customBase).trim() : getBase()).replace(/\/+$/, '');
+    if (!targetBase) {
+      return { ok: false, mode: 'local', message: '未填写后端地址，当前处于离线 Mock 模式。' };
+    }
+    const url = targetBase + '/health';
+    const started = performance.now();
     try {
-      const res = await fetch(getBase() + '/health', { method: 'GET', signal: AbortSignal.timeout(5000) });
-      return { ok: res.ok, mode: 'remote', status: res.status };
+      const res = await fetch(url, {
+        method: 'GET',
+        credentials: 'same-origin',
+        headers: buildHeaders(false, customToken),
+        signal: AbortSignal.timeout(6000),
+      });
+      const latency = Math.round(performance.now() - started);
+      if (res.ok) {
+        return { ok: true, mode: 'remote', status: res.status, latency, message: `连接成功（HTTP ${res.status} · ${latency} ms）` };
+      }
+      return {
+        ok: false,
+        mode: 'remote',
+        status: res.status,
+        latency,
+        message: `已触达服务器，但 /health 返回 HTTP ${res.status}（${latency} ms）。请确认后端已提供 GET /health 或检查鉴权。`,
+      };
     } catch (error) {
-      return { ok: false, mode: 'remote', message: error.message };
+      const hint = error?.name === 'TimeoutError'
+        ? '连接超时（6s），请确认后端服务已启动。'
+        : '无法连接目标地址，请检查端口是否正确，或后端是否已开启 CORS 跨域放行。';
+      return { ok: false, mode: 'remote', message: hint };
     }
   }
 
@@ -131,6 +195,8 @@ const StudyAPI = (() => {
     get isRemote() { return Boolean(getBase()); },
     getBase,
     setBase,
+    getToken,
+    setToken,
     readMetaBase,
     parseMaterial,
     getAnswer,

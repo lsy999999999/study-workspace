@@ -2133,6 +2133,24 @@ legend { font-size: 15px; font-weight: 600; line-height: 1.55; margin-bottom: 12
 .feedback-box p { margin-top: 7px; font-size: 13.5px; line-height: 1.65; }
 
 /* Settings & 21-Table Schema Reference */
+.api-test-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.api-test-row input { flex: 1; }
+.api-status-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  font-size: 12.5px;
+  line-height: 1.5;
+  margin-top: 4px;
+}
+.api-status-box svg { width: 15px; height: 15px; margin-top: 2px; flex: none; }
 .schema-list {
   display: grid;
   gap: 6px;

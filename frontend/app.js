@@ -288,7 +288,13 @@ function materialDetails(citation) {
 
 function citationButton(citation, compact = false) {
   const { material, chunk } = materialDetails(citation);
-  if (!material || !chunk) return '';
+  if (!material || !chunk) {
+    if (!citation?.quoted) return '';
+    const label = citation.remoteTitle || `片段 #${citation.chunkNo || 1}`;
+    const attrs = `data-action="remote-source" data-title="${safe(label)}" data-quoted="${safe(citation.quoted)}"`;
+    if (compact) return `<button class="reference-number" type="button" ${attrs} title="${safe(label)}">${citation.order}</button>`;
+    return `<button class="reference-link" type="button" ${attrs} title="${safe(label)}">${icon('book-open')}<span>[${citation.order}] ${safe(label)}</span>${icon('arrow-up-right')}</button>`;
+  }
   const titleAttr = `${safe(material.name)} · ${safe(Materials.location(material, chunk))}`;
   if (compact) {
     return `<button class="reference-number" type="button" data-action="source" data-material="${material.id}" data-chunk="${chunk.no}" title="${titleAttr}">${citation.order}</button>`;
@@ -1663,7 +1669,8 @@ function confirmDeleteConversation() {
 /* ---------- Settings, API Configuration & 21-Table DB Architecture Modal ---------- */
 function openSettings() {
   const baseVal = StudyAPI.getBase();
-  showDialog('个人空间 · API 接口与数据库映射', `
+  const tokenVal = StudyAPI.getToken();
+  showDialog('ClueDesk 设置 · API 联调与 21 表映射', `
     <form id="settings-form" class="fields">
       <div class="field-group">
         <label for="user-nick-input">学生昵称（app_user.nickname）</label>
@@ -1675,8 +1682,16 @@ function openSettings() {
       </div>
       <div class="field-group">
         <label for="api-base-input">后端 REST API 地址（留空即离线 Mock，支持 /api/v1）</label>
-        <input id="api-base-input" name="apiBase" maxlength="200" value="${safe(baseVal)}" placeholder="例如：/api/v1 或 http://localhost:8000/api/v1">
-        <small class="subtle">已保留完整接口协议：<code>POST /materials</code>（multipart/form-data）与 <code>POST /answers</code>（JSON + citations）</small>
+        <div class="api-test-row">
+          <input id="api-base-input" name="apiBase" maxlength="200" value="${safe(baseVal)}" placeholder="例如：/api/v1 或 http://localhost:8000/api/v1">
+          <button type="button" class="outline-button" id="api-test-btn" data-action="test-api">${icon('zap')}测试 API 连通性</button>
+        </div>
+        <div id="api-health-status" class="api-status-box" hidden role="status"></div>
+        <small class="subtle">已保留协议：<code>GET /health</code>、<code>POST /materials</code> 与 <code>POST /answers</code></small>
+      </div>
+      <div class="field-group">
+        <label for="api-token-input">鉴权 Token（可选 · 如后端使用 JWT Bearer）</label>
+        <input id="api-token-input" name="apiToken" type="password" maxlength="512" value="${safe(tokenVal)}" placeholder="若使用 Cookie 鉴权或免鉴权演示，留空即可" autocomplete="off">
       </div>
       <div class="page-actions" style="margin-top:4px">
         <button type="submit" class="primary-button">保存配置</button>
@@ -1695,6 +1710,22 @@ function openSettings() {
           <span><strong>${safe(feat)}</strong> · ${safe(desc)}</span>
         </div>`).join('')}
     </div>`);
+}
+
+async function runApiHealthTest() {
+  const btn = $('#api-test-btn');
+  const box = $('#api-health-status');
+  const baseInput = $('#api-base-input');
+  const tokenInput = $('#api-token-input');
+  if (!btn || !box) return;
+  btn.disabled = true;
+  box.hidden = false;
+  box.className = 'api-status-box tone-neutral';
+  box.innerHTML = `${icon('refresh')}<span>正在请求 <code>${safe((baseInput?.value.trim().replace(/\/+$/, '') || '(未填写)') + '/health')}</code> …</span>`;
+  const result = await StudyAPI.healthCheck(baseInput?.value ?? '', tokenInput?.value ?? '');
+  btn.disabled = false;
+  box.className = `api-status-box ${result.ok ? 'tone-emerald' : result.mode === 'local' ? 'tone-amber' : 'tone-coral'}`;
+  box.innerHTML = `${icon(result.ok ? 'check-circle' : 'alert-triangle')}<span>${safe(result.message)}</span>`;
 }
 
 /* ==========================================================================
@@ -1755,6 +1786,7 @@ const actions = {
   search,
   projects: projectPicker,
   settings: openSettings,
+  'test-api': () => void runApiHealthTest(),
   'set-project': ({ id }) => switchProject(id),
   navigate: ({ page }) => {
     closeDialog();
@@ -1811,6 +1843,9 @@ const actions = {
     }
   },
   source: ({ material, chunk }) => showSource(material, chunk),
+  'remote-source': ({ title, quoted }) => showDialog(title || '后端资料原文', `
+    <div class="source-heading"><strong>远程检索片段</strong><span class="pill-badge tone-cobalt">后端返回原文</span></div>
+    <div class="excerpt"><p>${safe(quoted)}</p></div>`),
   practice: ({ id }) => practice(id),
   scope: ({ scope }) => navigate(view.page, { scope }),
   'view-scope': ({ page }) => {
@@ -1897,9 +1932,11 @@ document.addEventListener('submit', event => {
     const nickname = $('#user-nick-input').value.trim();
     const email = $('#user-email-input').value.trim();
     const apiBase = $('#api-base-input').value.trim();
+    const apiToken = $('#api-token-input')?.value.trim() || '';
     if (nickname) state.user.nickname = nickname;
     if (email) state.user.email = email;
     StudyAPI.setBase(apiBase);
+    StudyAPI.setToken(apiToken);
     save();
     closeDialog();
     render();
