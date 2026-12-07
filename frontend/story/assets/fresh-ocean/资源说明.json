@@ -1,0 +1,23 @@
+{
+  "sourceImageSha256": "38e93637d17703c19efbc1d98768f098a011537ceca70a27fc5111dd28123062",
+  "copiedOriginalSha256": "38e93637d17703c19efbc1d98768f098a011537ceca70a27fc5111dd28123062",
+  "imageSize": [
+    1672,
+    941
+  ],
+  "webpBytes": 161164,
+  "fonts": [
+    {
+      "font": "LearningHappy.woff2",
+      "bytes": 871496,
+      "glyphs": 7053,
+      "sampleMissing": ""
+    },
+    {
+      "font": "LearningHand.woff2",
+      "bytes": 1530648,
+      "glyphs": 7827,
+      "sampleMissing": ""
+    }
+  ]
+}

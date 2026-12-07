@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <script src="../appearance-boot.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#123d59">
+  <meta name="study-api-base" content="">
+  <link rel="icon" href="../assets/icon.png">
+  <title>学海航行 · 个人学习探索站</title>
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="../vendor/fflate.js"></script>
+  <script defer src="icons.js"></script>
+  <script defer src="../materials.js"></script>
+  <script defer src="../demo.js"></script>
+  <script defer src="../api.js"></script>
+  <script defer src="../progress.js"></script>
+  <script defer src="app.js"></script>
+  <link rel="stylesheet" href="ocean.css">
+  <link rel="stylesheet" href="atlas.css">
+  <script defer src="atlas-art.js"></script>
+  <script defer src="atlas.js"></script>
+  <script defer src="ocean.js"></script>
+  <link rel="stylesheet" href="cozy-ocean.css">
+  <script defer src="cozy-ocean.js"></script>
+  <link rel="stylesheet" href="refined-v8.css">
+  <script defer src="pet-interactive.js"></script>
+  <script defer src="refined-v8.js"></script>
+  <link rel="stylesheet" href="unified-atlas-theme.css">
+  <script defer src="unified-atlas-theme.js"></script>
+  <link rel="stylesheet" href="storybook-theme.css">
+  <script defer src="storybook-theme.js"></script>
+  <link rel="stylesheet" href="palette-alignment.css">
+  <link rel="stylesheet" href="course-ranking.css">
+  <script defer src="course-ranking.js"></script>
+  <link rel="stylesheet" href="assets/fresh-ocean/fonts/fonts.css">
+  <link rel="stylesheet" href="fresh-ocean.css">
+  <link rel="stylesheet" href="../appearance.css">
+  <link rel="stylesheet" href="integration.css">
+  <script defer src="integration.js"></script>
+  <script defer src="../appearance.js"></script>
+</head>
+<body>
+  <div id="shell" class="shell">
+    <aside id="sidebar" class="sidebar" aria-label="课程与对话">
+      <button class="brand" data-action="home">
+        <span id="brand-icon" class="brand-icon" aria-hidden="true"></span>
+        <span><strong>学海航行</strong><small>个人学习探索站</small></span>
+      </button>
+      <div id="sidebar-content"></div>
+      <div class="sidebar-footer">
+        <button type="button" class="story-account" data-action="connection-settings" aria-label="我的船舱与学习服务设置"><span class="user-avatar">学</span><span><strong>我的船舱</strong><small id="workspace-mode">本地航行记录</small></span><span aria-hidden="true"></span></button>
+      </div>
+    </aside>
+    <div class="workspace">
+      <header id="topbar" class="topbar"></header>
+      <main id="workspace-content" class="workspace-content"></main>
+    </div>
+    <aside id="inspector" class="inspector" aria-label="学习线索"></aside>
+    <button id="scrim" class="scrim" data-action="close-drawer" aria-label="关闭侧边栏" hidden></button>
+  </div>
+  <dialog id="dialog" aria-labelledby="dialog-title">
+    <div id="dialog-content"></div>
+  </dialog>
+  <input type="file" id="files" accept=".pdf,.pptx,.docx,.txt,.md" multiple hidden>
+  <div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>

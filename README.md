@@ -75,6 +75,25 @@ open frontend/index.html
 
 ## 后端 API 接入指南（给写后端的队友）
 
+### 两种学习界面（2026-12-07）
+
+右上角可选择 **极简版**（原有 ClueDesk）或 **学海航行**（故事型个性化界面）。切换带海浪与淡入过渡，并记住偏好；系统设置为减少动态效果时会直接切换。原有黑白主题继续保留。
+
+两套界面共用课程、对话、资料、练习记录、IndexedDB 原件和 API 配置。切换时保留当前课程、对话位置及尚未发送的草稿。资料解析或答复进行中会提示等待完成，以保留正在处理的结果。
+
+- `frontend/`：原有极简界面。
+- `frontend/story/`：从交付的“学海航行”接入的界面，保留海图、手写字体、背景与小船长。
+- `frontend/appearance*.js`、`appearance.css`：共用的风格选择与过渡。
+- `frontend/api.js`、`demo.js`、`materials.js`、`progress.js`：共用接口、知识点模型、资料解析和掌握度计算。
+
+按上面的静态服务器方式启动即可预览两套界面；打开 `http://127.0.0.1:8765/?appearance=minimal` 或 `http://127.0.0.1:8765/story/?appearance=story` 可直接指定风格。朋友交付的原始目录与 ZIP 保持原样。
+
+启动 FastAPI 后，也可以直接打开 `http://127.0.0.1:8000/`，两套页面均会自动使用同源 `/api/v1`。在极简版“个人空间”或故事版“我的船舱”填写账号 Token。故事版的船舱中也提供连接测试和个人模型设置入口。
+
+当前后端已对接身份认证、资料上传解析、问答及原文引用、个人模型设置。**课程探索榜、练习和掌握度仍使用本机浏览器记录**，两种界面共用；没有向后端发送尚未实现的 `/projects/exploration` 或 `/attempts` 请求，也没有将本机数据标记为已同步。
+
+验证：`python -m unittest backend.test_workspace -v` 检查两套入口及接口鉴权；原有后端集成测试需要 `CLUEDESK_TEST_DATABASE_URL` 指向已迁移的测试库。浏览器回归位于 `tests/appearance-browser.cjs` 与 `tests/appearance-api-browser.cjs`（需要 Playwright 和 Chrome）；后者应对独立测试服务运行，用 `CLUE_TEST_TOKEN_FILE` 提供测试账号凭证文件。
+
 前端所有网络请求集中在 [frontend/api.js](frontend/api.js)，支持两种无缝切换方式：
 1. **代码配置**：修改 [frontend/index.html](frontend/index.html) 的 `<meta name="study-api-base" content="/api/v1">`
 2. **界面免改代码联调**：点击左下角「个人空间」→ 填入后端地址（如 `http://localhost:8000/api/v1`）与可选 JWT Token → 点击 **「测试 API 连通性」** 一键测通！

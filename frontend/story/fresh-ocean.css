@@ -1,0 +1,247 @@
+/* Approved Chinese typography and user-supplied background. Atlas artwork, splash and StudyPet are intentionally out of scope. */
+/* Face definitions are in assets/fresh-ocean/fonts/fonts.css for offline file compatibility. */
+body {
+  background: #b9e1f6 url("assets/fresh-ocean/site-background.webp") center center / cover no-repeat fixed;
+}
+#shell[data-storybook="true"] {
+  --fo-ink: #263b49;
+  --fo-muted: #526e81;
+  --fo-blue: #287ba8;
+  --fo-yellow: #ffe18c;
+  --fo-line: #c2dfed;
+  --fo-white: #fffef9;
+  --sb-ink: var(--fo-ink);
+  --sb-muted: var(--fo-muted);
+  --sb-line: var(--fo-line);
+  --sb-paper: var(--fo-white);
+  --sb-blue: #72bce5;
+  color: var(--fo-ink);
+  background: transparent;
+}
+/* All routes share one image anchored to the viewport, without repeating it in every column. */
+#shell[data-storybook="true"][data-storybook-page] .workspace,
+#shell[data-storybook="true"][data-storybook-page] .workspace-content {
+  background: transparent !important;
+}
+#shell[data-storybook="true"] .sidebar {
+  background: #eef9ffde !important;
+  border-color: var(--fo-line);
+}
+#shell[data-storybook="true"] .inspector {
+  background: #f4fbffdf !important;
+  border-color: var(--fo-line) !important;
+}
+#shell[data-storybook="true"] .topbar,
+#shell[data-storybook="true"] .inspector-heading {
+  background: #fffef9e8 !important;
+  border-color: var(--fo-line) !important;
+}
+#shell[data-storybook="true"] .sidebar-footer {
+  background: #f8fcffeb !important;
+}
+#shell[data-storybook="true"] :is(.nav-item, .sidebar-footer strong, .brand strong, .breadcrumb strong) {
+  color: var(--fo-ink) !important;
+}
+#shell[data-storybook="true"] .nav-item { font-size: 14px; min-height: 44px; }
+#shell[data-storybook="true"] :is(.chosen, .course-active) {
+  color: var(--fo-ink) !important;
+  background: #fffef9ed !important;
+  border-color: #badcec !important;
+  box-shadow: inset 3px 0 #75badd !important;
+}
+#shell[data-storybook="true"] .nav-item:hover { background: #f7fcff !important; }
+#shell[data-storybook="true"] .sidebar .history-item { font-size: 12px; }
+#shell[data-storybook="true"] .sidebar-course small { color: #52748d; font-family: Arial, sans-serif !important; }
+#shell[data-storybook="true"] .group-heading h2 { color: #5d7b8e; font-size: 11px; }
+#shell[data-storybook="true"] .brand strong { font-size: 23px; letter-spacing: .5px; }
+
+/* Display type is for headings. Messages, formulas, fields and numeric percentages keep their readable fonts. */
+#shell[data-storybook="true"] :is(
+  .brand strong, .page-heading h1, .chat-heading h1, .atlas-hero h1,
+  .page-subheading h2, .course-card-body h3, .material-row h3, .review-row h3,
+  .section-heading h3, .inspector-heading h2
+) {
+  font-family: "Learning Happy", "Microsoft YaHei", sans-serif !important;
+  font-weight: 400 !important;
+  color: var(--fo-ink) !important;
+}
+#shell[data-storybook="true"] :is(.page-heading h1, .chat-heading h1) {
+  font-size: 36px; line-height: 1.45; letter-spacing: 1px;
+}
+#shell[data-storybook="true"] .page-heading { min-height: 130px !important; }
+#shell[data-storybook="true"] .page-heading > div:first-child { max-width: 72%; }
+#shell[data-storybook="true"] .page-heading > .outline-button { flex-shrink: 0; }
+#shell[data-storybook="true"] .page-subheading h2 { font-size: 22px; letter-spacing: .5px; }
+#shell[data-storybook="true"] .course-card-body h3 { font-size: 21px; line-height: 1.6; }
+#shell[data-storybook="true"] :is(.material-row h3, .review-row h3) { font-size: 19px; }
+#shell[data-storybook="true"] .section-heading h3 { font-size: 17px; }
+#shell[data-storybook="true"] .inspector-heading h2 { font-size: 17px; letter-spacing: .5px; }
+#shell[data-storybook="true"] :is(
+  .page-heading p, .page-heading .sb-heading-note, .harbor-hero > p,
+  .captain-card h3, .sidebar-motto p, .compass-note, .sb-postmark, .chat-heading p
+) {
+  font-family: "Learning Hand", "Microsoft YaHei", sans-serif !important;
+  font-weight: 400 !important;
+}
+#shell[data-storybook="true"] .page-heading p,
+#shell[data-storybook="true"] .page-heading p .sb-heading-note {
+  color: #395e78 !important; font-size: 16px; line-height: 1.85;
+}
+#shell[data-storybook="true"] .sb-kicker { color: #456c85; font-size: 10px; }
+#shell[data-storybook="true"] .sidebar-motto p { font-size: 16px; line-height: 1.9; letter-spacing: 0; color: #2e6b91; }
+#shell[data-storybook="true"] .captain-card { background: #edf8ffd9 !important; border-color: #bedeee !important; }
+#shell[data-storybook="true"] .captain-card h3 { font-size: 25px; line-height: 1.55; color: #286a94 !important; }
+#shell[data-storybook="true"] .captain-card p { color: #506f85; font-size: 14px; }
+#shell[data-storybook="true"] .compass-note { color: #436781; font-size: 16px; line-height: 1.9; background: #fffef9ed; }
+#shell[data-storybook="true"] .activity-list strong { color: #34536d; font-size: 13px; }
+#shell[data-storybook="true"] .activity-list small { color: #5b7589; font-size: 11px; }
+
+/* Home: the approved white/ink headline with a restrained yellow emphasis. */
+#shell[data-storybook="true"] .harbor-hero {
+  min-height: 422px !important;
+  background: #8bd1f1dc !important;
+  border-color: #afdcec !important;
+  padding: 34px 36px 38px !important;
+}
+#shell[data-storybook="true"] .harbor-hero::before {
+  background: linear-gradient(0deg, #dcf5ff88, transparent 38%) !important;
+  opacity: 1;
+}
+#shell[data-storybook="true"] .harbor-hero > h2,
+#shell[data-storybook="true"] .harbor-hero > h2 .voyage-keyword {
+  font-family: "Learning Happy", "Microsoft YaHei", sans-serif !important;
+  font-weight: 400 !important;
+  color: #fffef8 !important;
+  -webkit-text-stroke: 2.5px #263b49;
+  paint-order: stroke fill;
+  text-shadow: 1px 3px 0 #263b49 !important;
+  font-size: clamp(43px, 3.6vw, 60px) !important;
+  line-height: 1.42 !important;
+  letter-spacing: 1px;
+}
+#shell[data-storybook="true"] .harbor-hero > h2 { margin: 17px 0 18px !important; max-width: 60%; }
+#shell[data-storybook="true"] .harbor-hero > h2 .voyage-keyword { color: var(--fo-yellow) !important; }
+#shell[data-storybook="true"] .harbor-hero > p {
+  color: #2d5973 !important; font-size: 19px !important;
+  line-height: 1.75 !important; max-width: 57%;
+}
+#shell[data-storybook="true"] .harbor-hero > .voyage-eyebrow { color: #345f7b !important; font-size: 10px; }
+#shell[data-storybook="true"] .harbor-hero > .primary-button {
+  color: #263b49 !important; background: #ffe18c !important;
+  border: 1.5px solid #263b49 !important; border-radius: 14px;
+  box-shadow: 0 3px 0 #263b49; font-size: 15px; min-height: 46px;
+  margin-top: 21px;
+}
+#shell[data-storybook="true"] .harbor-hero > .primary-button:hover { background: #ffe9ad !important; }
+#shell[data-storybook="true"] .harbor-hero > .sb-postcards { top: 48px !important; }
+#shell[data-storybook="true"] .sb-postmark { color: #315f7c; font-size: 16px; letter-spacing: .5px; bottom: -15px; }
+#shell[data-storybook="true"] .sb-hero-caption { color: #315f7c; }
+#shell[data-storybook="true"] .overview-strip {
+  color: #4d6f85; background: #fffef9ed !important; font-size: 12px;
+}
+#shell[data-storybook="true"] :is(.overview-strip b, .stats-row strong, .course-card-body b) {
+  font-family: Arial, Helvetica, sans-serif !important;
+  font-variant-numeric: lining-nums tabular-nums; color: #337ba7;
+}
+#shell[data-storybook="true"] .overview-strip b { font-size: 28px; }
+#shell[data-storybook="true"] .course-card-body > small,
+#shell[data-storybook="true"] .course-card-body p { color: #5f7c90; }
+#shell[data-storybook="true"] .course-card-body > small { font-size: 11px; }
+#shell[data-storybook="true"] .course-card-body p { font-size: 12px; }
+#shell[data-storybook="true"] .course-card-body b { font-size: 17px; }
+#shell[data-storybook="true"] .text-button { color: #276e9a; font-size: 13px; }
+#shell[data-storybook="true"] .outline-button { color: #315d7a; font-size: 13px; min-height: 40px; }
+#shell[data-storybook="true"] .small-label { color: #406780; }
+
+/* Page frames share the background; the actual knowledge-chart SVG and island thumbnails do not change. */
+#shell[data-storybook="true"] .atlas-hero {
+  background: #f2fbffdd !important; border-color: #bddfec !important;
+}
+#shell[data-storybook="true"] .atlas-hero h1 { color: #294f6c !important; font-size: 34px; letter-spacing: 1px; }
+#shell[data-storybook="true"] .atlas-hero p { color: #466d85; font-size: 15px; }
+#shell[data-storybook="true"] .hero-coordinate { color: #416c88; }
+#shell[data-storybook="true"] .chat-heading p { color: #3c6480; font-size: 18px; line-height: 1.9; }
+#shell[data-storybook="true"] .from-assistant { background: #fffef9f5; }
+#shell[data-storybook="true"] .answer-text,
+#shell[data-storybook="true"] .bubble {
+  font-family: "Microsoft YaHei", "PingFang SC", sans-serif !important;
+  color: #29475f; font-size: 16px; line-height: 1.95;
+}
+#shell[data-storybook="true"] .composer { background: #fffef9f5 !important; }
+#shell[data-storybook="true"] .composer textarea { color: #29475f; font-size: 16px; line-height: 1.7; }
+#shell[data-storybook="true"] :is(.material-row p, .review-row p, .empty-state) { color: #4d6a7e; }
+#shell[data-storybook="true"] .review-row p { font-size: 13px; }
+
+/* Dialogs use the same visual language, with opaque reading surfaces rather than a second decorative background. */
+dialog[data-storybook="true"] { color: #2f5069; }
+dialog[data-storybook="true"] .dialog-body {
+  background: #f7fcff; color: #375970; font-size: 14px;
+}
+dialog[data-storybook="true"] .dialog-header { background: #eff8fe !important; }
+dialog[data-storybook="true"] :is(.dialog-header h2, .cr-hero h3, .cr-advice h3) {
+  font-family: "Learning Happy", "Microsoft YaHei", sans-serif !important;
+  font-weight: 400; color: #263b49;
+}
+dialog[data-storybook="true"] .dialog-header h2 { font-size: 23px; }
+dialog[data-storybook="true"] .cr-hero h3 { font-size: 25px; }
+dialog[data-storybook="true"] .cr-advice h3 { font-size: 22px; }
+dialog[data-storybook="true"] .cr-advice { background: #fffbed; }
+dialog[data-storybook="true"] :is(.cr-advice > p, .cr-hero p) { color: #4f6d82; }
+dialog[data-storybook="true"] :is(.cr-percent, .cr-percent small, .cr-position) {
+  font-family: Arial, Helvetica, sans-serif !important;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+dialog[data-storybook="true"] .rank-hero { background: #e5f4fc !important; }
+dialog[data-storybook="true"] legend { color: #365d78; font-size: 16px; }
+dialog[data-storybook="true"] .prototype-footnote { color: #60798c; }
+
+@media (max-width: 1280px) and (min-width: 761px) {
+  #shell[data-storybook="true"] .page-heading > div:first-child { max-width: 68%; }
+  #shell[data-storybook="true"] .harbor-hero { padding-inline: 28px !important; }
+  #shell[data-storybook="true"] .harbor-hero > h2,
+  #shell[data-storybook="true"] .harbor-hero > h2 .voyage-keyword { font-size: 43px !important; }
+  #shell[data-storybook="true"] .harbor-hero > p { max-width: 60%; font-size: 17px !important; }
+}
+@media (max-width: 760px) {
+  body { background-position: 47% center; }
+  #shell[data-storybook="true"] .sidebar,
+  #shell[data-storybook="true"] .inspector { background: #f1fafff7 !important; }
+  #shell[data-storybook="true"] .page-heading { min-height: 126px !important; gap: 10px; }
+  #shell[data-storybook="true"] .page-heading > div:first-child { max-width: 100%; }
+  #shell[data-storybook="true"] :is(.page-heading h1, .chat-heading h1) { font-size: 31px; }
+  #shell[data-storybook="true"] .page-heading > .outline-button { font-size: 11px; min-height: 38px; }
+  #shell[data-storybook="true"] .page-heading p,
+  #shell[data-storybook="true"] .page-heading p .sb-heading-note { font-size: 15px; }
+  #shell[data-storybook="true"] .harbor-hero { min-height: 460px !important; padding: 24px !important; }
+  #shell[data-storybook="true"] .harbor-hero > h2,
+  #shell[data-storybook="true"] .harbor-hero > h2 .voyage-keyword {
+    font-size: clamp(31px, 8.7vw, 43px) !important;
+    -webkit-text-stroke-width: 1.7px; letter-spacing: .2px;
+  }
+  #shell[data-storybook="true"] .harbor-hero > h2 { max-width: 100%; line-height: 1.5 !important; }
+  #shell[data-storybook="true"] .harbor-hero > p { max-width: 100%; font-size: 17px !important; }
+  #shell[data-storybook="true"] .harbor-hero > .primary-button {
+    position: absolute; left: 24px; bottom: 30px; margin: 0;
+    max-width: 60%; min-height: 44px; font-size: 13px;
+  }
+  #shell[data-storybook="true"] .harbor-hero > .sb-postcards {
+    top: auto !important; bottom: 78px; right: 10px !important;
+    width: 36% !important; height: 117px !important;
+  }
+  #shell[data-storybook="true"] .sb-postmark { display: none; }
+  #shell[data-storybook="true"] .sb-hero-caption { bottom: 12px; font-size: 7px; }
+  #shell[data-storybook="true"] .overview-strip { gap: 10px 18px; font-size: 10px; }
+  #shell[data-storybook="true"] .overview-strip b { font-size: 24px; }
+  #shell[data-storybook="true"] .page-subheading h2 { font-size: 21px; }
+  #shell[data-storybook="true"] .course-card-body h3 { font-size: 20px; }
+  #shell[data-storybook="true"] .course-card-body p { font-size: 11px; }
+  #shell[data-storybook="true"] .course-card-body > small { font-size: 10px; }
+  #shell[data-storybook="true"] .atlas-hero h1 { font-size: 27px; line-height: 1.6; }
+  #shell[data-storybook="true"] .atlas-hero p { font-size: 14px; }
+  #shell[data-storybook="true"] .answer-text,
+  #shell[data-storybook="true"] .bubble { font-size: 16px; }
+  #shell[data-storybook="true"] .chat-heading p { font-size: 16px; }
+  dialog[data-storybook="true"] .dialog-header h2 { font-size: 21px; }
+  dialog[data-storybook="true"] .cr-hero h3 { font-size: 22px; }
+  dialog[data-storybook="true"] .cr-advice h3 { font-size: 20px; }
+}

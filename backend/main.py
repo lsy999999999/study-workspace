@@ -10,7 +10,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from psycopg import OperationalError, errors
 from psycopg.rows import dict_row
@@ -19,6 +19,7 @@ from pydantic import BaseModel, ConfigDict, StringConstraints
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import UploadFile
 from starlette.formparsers import MultiPartException, MultiPartParser
+from starlette.staticfiles import StaticFiles
 
 from . import provider_settings, store
 from .config import JWT_AUDIENCE, MAX_UPLOAD_BYTES, Settings
@@ -31,6 +32,7 @@ ID_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$"
 BrowserID = Annotated[str, StringConstraints(pattern=ID_PATTERN)]
 bearer = HTTPBearer(auto_error=False)
 SETTINGS_ASSETS = Path(__file__).parent / "settings_page"
+FRONTEND = Path(__file__).resolve().parent.parent / "frontend"
 
 
 class AnswerRequest(BaseModel):
@@ -284,4 +286,24 @@ def create_app(settings: Settings | None = None):
                 provider.model,
             )
 
+    # Both appearances share an origin, browser records and authenticated API settings.
+    # Keep these routes before the static mount so API/model settings retain priority.
+    @app.get("/", include_in_schema=False)
+    @app.get("/index.html", include_in_schema=False)
+    def workspace_page():
+        return workspace_html(FRONTEND / "index.html")
+
+    @app.get("/story/", include_in_schema=False)
+    @app.get("/story/index.html", include_in_schema=False)
+    def story_page():
+        return workspace_html(FRONTEND / "story" / "index.html")
+
+    def workspace_html(path):
+        content = path.read_text(encoding="utf-8").replace(
+            '<meta name="study-api-base" content="">',
+            '<meta name="study-api-base" content="/api/v1">',
+        )
+        return HTMLResponse(content, headers={"Cache-Control": "no-cache"})
+
+    app.mount("/", StaticFiles(directory=FRONTEND, html=True), name="workspace")
     return app

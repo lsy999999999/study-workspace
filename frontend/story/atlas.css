@@ -1,0 +1,38 @@
+/* Approved V8 atlas: organic coastlines, local mist and graphite wind bands. */
+.atlas-panel{background:#599ab5;border-color:#b6d5e0;box-shadow:0 10px 35px #285a700c}
+.atlas-viewport{background:#5799b4;min-height:440px;max-height:min(78vh,1050px);scrollbar-color:#b2d4db #639eb6;overscroll-behavior:contain}
+.atlas-chart-v8{display:block;min-width:calc(1120px * var(--atlas-zoom,1));height:auto;max-width:none;isolation:isolate}
+.atlas-chart-v8 text{font-family:"Microsoft YaHei","Noto Sans CJK SC",sans-serif}
+.atlas-chart-v8 .atlas-group-name{font-family:"STSong","SimSun",serif;font-size:38px;font-weight:400;letter-spacing:8px;fill:#effafa}
+.atlas-chart-v8 .atlas-group-sub{font-size:19px;font-weight:400;letter-spacing:2px;fill:#e0f2f4}
+.atlas-depth-contour{fill:none;stroke:#e5f8f4;stroke-opacity:.075;stroke-width:2;pointer-events:none}
+.atlas-primary-route{fill:none;stroke:#f8e7ae;stroke-width:3;stroke-dasharray:4 15;stroke-linecap:round;opacity:.84;pointer-events:none}
+.atlas-secondary-route{fill:none;stroke:#e6f8f7;stroke-width:2;stroke-dasharray:3 13;stroke-linecap:round;opacity:.57;pointer-events:none}
+.atlas-chart-v8 .island-name{font-size:24px;font-weight:600;fill:#294f67;paint-order:stroke;stroke:#c6e0e4;stroke-width:2px;stroke-linejoin:round}
+.atlas-chart-v8 .island-level{font-size:17px;font-weight:400;fill:#476f84;paint-order:stroke;stroke:#bcdbe2;stroke-width:1.5px;stroke-linejoin:round}
+.atlas-chart-v8 .atlas-island{cursor:pointer;outline:none}
+.atlas-chart-v8 .atlas-island:hover>g:first-child{filter:none}
+.atlas-island-art,.atlas-local-fog,.atlas-boat,.atlas-tornado,.atlas-node-label{pointer-events:none}
+.atlas-focus-ring{fill:transparent;stroke:transparent;stroke-width:3}
+.atlas-island:hover .atlas-focus-ring,.atlas-island:focus-visible .atlas-focus-ring{fill:#e6fff51a;stroke:#f0f9da;stroke-dasharray:4 8}
+.atlas-chart-v8 .selected-water{fill:none;stroke:#fcf2c7;stroke-width:2.5;stroke-dasharray:3 9;opacity:.9;pointer-events:none}
+.atlas-dock-label rect{fill:#f4f4dc;fill-opacity:.94}
+.atlas-dock-label circle{fill:#bda467}
+.atlas-dock-label text{font-size:15px;font-weight:400;fill:#8a8059}
+.atlas-ocean-caption{font-size:17px;letter-spacing:3px;fill:#edf8fa}
+.atlas-edition{font-size:14px;letter-spacing:3px;fill:#315e76;opacity:.8}
+.atlas-chart-signature{font-family:Georgia,serif!important;font-size:15px;letter-spacing:4px;fill:#e1f2f4;opacity:.7}
+.atlas-rose{stroke:#e0f0f2;stroke-width:1;opacity:.7;fill:none;pointer-events:none}
+.atlas-rose text{font:18px Georgia,serif!important;stroke:none;fill:#e9f5f7}
+.atlas-sea-birds{stroke:#edfafa;stroke-width:2.8;fill:none;opacity:.65;pointer-events:none}
+.atlas-legend{font-size:10px;gap:12px 20px;line-height:1.7}
+.atlas-legend>span>svg{width:29px;height:19px;overflow:visible;flex:none}
+.atlas-legend>.legend-storm>svg{width:20px;height:22px}
+.atlas-legend .legend-fog{width:22px;height:10px;border-radius:50%;background:radial-gradient(ellipse,#cfdee6 35%,#dbe7ec70 70%,transparent 75%)}
+.atlas-filters select{max-width:255px}
+.atlas-timeline{display:flex;gap:8px;align-items:center;margin:12px 0 0;font-size:10px;color:#7897a6;flex-wrap:wrap;line-height:1.8}
+.atlas-timeline svg{width:14px;height:14px;flex:none}
+.atlas-timeline strong{font-weight:500;color:#578499}
+@media(min-width:1800px){.atlas-chart-v8{min-width:calc(1240px * var(--atlas-zoom,1))}.atlas-viewport{max-height:min(82vh,1150px)}}
+@media(max-width:1100px){.atlas-chart-v8{min-width:calc(1050px * var(--atlas-zoom,1))}}
+@media(max-width:760px){.atlas-viewport{min-height:400px;max-height:70vh}.atlas-chart-v8{min-width:calc(1000px * var(--atlas-zoom,1))}.atlas-legend{font-size:9px;gap:8px 14px}.atlas-filters select{max-width:100%;width:auto}.atlas-timeline{font-size:9px}}

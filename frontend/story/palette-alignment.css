@@ -1,0 +1,43 @@
+/* R3: color-only harmonization, plus lining numerals for the mastery value. */
+#shell[data-storybook="true"] .dock-mastery strong{
+ display:inline-flex;align-items:baseline;white-space:nowrap;gap:1px;
+ font-family:Arial,Helvetica,sans-serif!important;
+ font-variant-numeric:lining-nums tabular-nums;
+ font-feature-settings:"lnum" 1,"tnum" 1;line-height:1;
+}
+#shell[data-storybook="true"] .dock-mastery strong small{
+ font-family:Arial,Helvetica,sans-serif!important;font-variant-numeric:lining-nums tabular-nums;
+ font-feature-settings:"lnum" 1,"tnum" 1;line-height:1;align-self:baseline;
+}
+#shell[data-storybook="true"] .course-cover{background:linear-gradient(140deg,#8ab2d6,#668fb9)!important}
+#shell[data-storybook="true"] .sb-cover-caption{background:#f6f9fee8;color:#5c7d9d!important}
+.atlas-viewport{background-color:#6f9bc4;scrollbar-color:#c7dbef #709cc4}
+.atlas-viewport::-webkit-scrollbar-track{background-color:#bcd4e8}
+.atlas-viewport::-webkit-scrollbar-thumb{background-color:#739bc1;border-color:#bcd4e8}
+.atlas-chart-v8 .island-name{fill:#355a7c;stroke:#d2e2f0}
+.atlas-chart-v8 .island-level{fill:#587c9d;stroke:#caddeb}
+.atlas-chart-v8 .atlas-group-name{fill:#f4f8ff}
+.atlas-chart-v8 .atlas-group-sub{fill:#e5eff9}
+.atlas-ocean-caption{fill:#edf5ff}
+.atlas-edition{fill:#466b93}
+.dream-splash{background:radial-gradient(ellipse at center,#c2d9efbb,#6f99c4bb),url('assets/atlas-harbor.svg') center/cover!important}
+.dream-content{background:radial-gradient(ellipse,#e0eaf660,transparent 72%)}
+.dream-content h1{color:#345b87!important}
+.dream-content p,.dream-content small,.dream-kicker{color:#5e7d9f!important}
+.splash-enter{color:#466f9a;border-color:#e7eef7;background-color:#fff8e9}
+.splash-skip{background-color:#f4f8fdd9;color:#597b9b;border-color:#d4e5f4}
+.dream-bubbles i{border-color:#f5faff7a;box-shadow:inset -4px -5px 10px #bdcfe517}
+.burst-bubble{border-color:#f7fbffcc;background:radial-gradient(circle at 30% 25%,#ffffff99,#deebfa22 50%,#c3d9ee33);box-shadow:inset 0 0 12px #f7fbff99}
+#study-pet{color:#4d7296}
+.captain-sprite{filter:drop-shadow(0 5px 6px #496a8c26)}
+.pet-label-bar,.pet-mini-pill{background-color:#f6f9fff5;border-color:#ccdfed}
+.pet-name-pill,.pet-mini-icon{color:#4d7296}
+.pet-popover,.pet-bubble{background-color:#fffdf7;border-color:#cfdfed;box-shadow:0 14px 45px #34567525}
+.pet-stage-tag{color:#577eaa}
+.pet-stage-sub{color:#7b96af}
+.pet-save-btn{background-color:#5d84ae;color:#fffdf7}
+#study-pet .progress-track{background-color:#e0eaf4}
+#study-pet .progress-fill{background-color:#90afd0}
+.pet-quick-btn{background-color:#edf4fb;border-color:#d4e2ef;color:#6688aa}
+.pet-rename-form input{border-color:#cedfed;color:#6484a5}
+.pet-drag-active .pet-avatar-btn{filter:drop-shadow(0 0 14px #90b8da)}

@@ -1,0 +1,37 @@
+{
+  "date": "2026-12-07",
+  "original_frontend_preserved": true,
+  "original_delivery_untouched": true,
+  "backend_integration_tests": {
+    "passed": 4,
+    "database": "isolated PostgreSQL 17 + pgvector",
+    "external_model": "deterministic test fixture"
+  },
+  "workspace_route_tests": {
+    "passed": 2
+  },
+  "browser_checks": [
+    "two-way appearance switching",
+    "course and conversation retained",
+    "unsent drafts retained",
+    "dark mode retained",
+    "shared knowledge IDs and mastery",
+    "uploaded original survives switching",
+    "local answers and clickable references",
+    "authenticated API uploads and answers",
+    "repeated citation display order",
+    "390px and 375px mobile",
+    "landscape pages",
+    "reduced motion",
+    "browser back",
+    "no missing assets or script errors"
+  ],
+  "preview": "http://127.0.0.1:8876/story/?appearance=story",
+  "preview_mode": "local; real model service is configured separately",
+  "local_only": [
+    "course exploration ranking",
+    "practice history",
+    "mastery",
+    "appearance preference"
+  ]
+}

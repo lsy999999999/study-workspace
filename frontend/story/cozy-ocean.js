@@ -1,0 +1,3 @@
+/* V8 local visual theme; original application behavior is preserved. */
+petControls=function(){return `<div class="pet ocean-pilot human-pilot"><button class="captain-portrait" data-action="pet-settings" aria-label="设置小船长领航员"><img src="assets/captain-simple.png" alt="戴眼罩、拿着罗盘的可爱小船长"></button><div class="captain-greeting">${parseCount?'新海图正在绘制中…':pending.has(current()?.id)?'让我查一查航海资料…':'别急，每一座岛都能慢慢抵达。'}</div><span class="captain-identity"><strong>${safe(state.petName||'小屿船长')}</strong><small>你的 AI 学习领航员</small></span><div class="pet-actions">${iconButton('square-pen','领航员设置','pet-settings')}</div></div>`;};
+render();

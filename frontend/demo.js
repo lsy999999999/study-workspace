@@ -612,13 +612,16 @@ const Demo = (() => {
 
   // Auto-generate starter knowledge clues for newly uploaded materials in custom courses
   function extractCustomPoints(project, material) {
-    if (project.demo || !material.chunks.length) return;
+    if (!material.chunks.length) return;
+    if (!Array.isArray(project.customPoints)) project.customPoints = [];
+    if (!Array.isArray(project.customEdges)) project.customEdges = [];
     const existingNames = new Set(allPoints(project).map(p => p.name));
     const tones = ['cobalt', 'amber', 'coral', 'emerald'];
     const icons = ['book-open', 'target', 'network', 'layers'];
     const added = [];
     for (const chunk of material.chunks.slice(0, 4)) {
-      const title = chunk.title.replace(/^第\s*\d+\s*行起$/, '').trim();
+      const title = chunk.title.replace(/^第\s*\d+\s*行起$/, '').trim()
+        || chunk.text.split('\n').map(line => line.replace(/^#+\s*/, '').trim()).find(Boolean) || '';
       if (!title || title.length < 2 || existingNames.has(title)) continue;
       existingNames.add(title);
       const idx = (project.customPoints.length + added.length);

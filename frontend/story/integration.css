@@ -1,0 +1,36 @@
+.story-account { display: flex; align-items: center; gap: 12px; width: 100%; border: 0; padding: 4px; background: transparent; color: inherit; text-align: left; cursor: pointer; }
+.story-account > span:nth-child(2) { flex: 1; min-width: 0; }
+.story-account small { display: block; margin-top: 4px; }
+.story-account svg { width: 18px; height: 18px; }
+.story-account:focus-visible { outline: 2px solid #356b80; outline-offset: 4px; border-radius: 8px; }
+#shell[data-storybook="true"] .story-new-chat {
+  min-height: 46px; margin-bottom: 12px; padding: 10px 12px;
+  border: 1px solid #afcfdd; border-radius: 12px;
+  background: #fffef9; color: #2f6078; font-weight: 600;
+  box-shadow: 0 2px 5px #3d76900a;
+}
+#shell[data-storybook="true"] .story-new-chat:hover { background: #f4fbff; border-color: #78b4cf; }
+#shell[data-storybook="true"] .story-new-chat > span { flex: 1; }
+#shell[data-storybook="true"] .story-new-chat > svg:last-child { width: 15px; height: 15px; opacity: .7; }
+#shell[data-storybook="true"] .story-new-chat:focus-visible { outline: 2px solid #356b80; outline-offset: 3px; }
+.connection-form { display: grid; gap: 18px; }
+.connection-field { display: grid; gap: 8px; }
+.connection-field label { font-weight: 600; }
+.connection-field input { width: 100%; min-width: 0; min-height: 44px; padding: 10px 12px; border: 1px solid #c2d6db; border-radius: 10px; background: #fff; color: #284b60; font: 14px/1.5 -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; }
+.connection-help { color: #526e7c; font-size: 13px; line-height: 1.7; }
+.connection-status { padding: 12px; border-radius: 10px; background: #e9f3f4; font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
+.connection-status[hidden] { display: none; }
+.answer-text { overflow-wrap: anywhere; }
+.answer-text code { padding: 2px 5px; background: #e9f2f2; border-radius: 4px; }
+.answer-text p { margin: 0 0 12px; }
+.answer-text ul { padding-left: 20px; }
+@media (max-width: 760px) {
+  #topbar { gap: 6px; padding-inline: 10px; }
+  #topbar .breadcrumb-home, #topbar .breadcrumb > button, #topbar .breadcrumb > svg { display: none; }
+  #topbar .clues-toggle { min-width: 34px; padding: 7px; }
+  #topbar .breadcrumb { flex: 1; }
+  #topbar .breadcrumb strong { display: block; font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}

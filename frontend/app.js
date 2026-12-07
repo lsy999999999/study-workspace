@@ -135,14 +135,7 @@ function showSplash(force = false) {
    Story XP, Mastery & Achievements Calculations
    ========================================================================== */
 function mastery(point, scope = view.scope, course = project()) {
-  if (!point) return null;
-  const inConversation = scope === 'conversation' && current();
-  const attempts = course.attempts.filter(item => item.pointId === point.id && (!inConversation || item.conversationId === current().id));
-  if (attempts.length) {
-    const score = Math.round((attempts.filter(item => item.correct).length / attempts.length) * 100);
-    return Math.max(score, inConversation ? score : Math.round((point.level || 0) * 0.4 + score * 0.6));
-  }
-  return inConversation ? null : (typeof point.level === 'number' && point.level > 0 ? point.level : null);
+  return StudyProgress.mastery(point, course.attempts, scope === 'conversation' ? current()?.id : null);
 }
 
 function courseMasteryAvg(course) {

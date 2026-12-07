@@ -61,7 +61,19 @@ const StudyAPI = (() => {
       body: body === undefined ? undefined : (json ? JSON.stringify(body) : body),
       signal: AbortSignal.timeout(timeoutMs),
     });
-    if (!response.ok) throw new Error(`请求失败（HTTP ${response.status}）`);
+    if (!response.ok) {
+      const hints = {
+        401: '登录凭证已失效，请在个人空间更新 ClueDesk Token。',
+        403: '当前账号没有执行此操作的权限。',
+        409: '这条记录与已保存的内容冲突，请重新提交。',
+        413: '资料超过 50 MiB，请缩小文件后重试。',
+        415: '无法读取这种资料格式，请检查文件内容。',
+        503: '学习服务暂时不可用，请稍后重试。',
+      };
+      let detail;
+      try { detail = (await response.json()).detail; } catch {}
+      throw new Error(hints[response.status] || (typeof detail === 'string' ? detail : `请求失败（HTTP ${response.status}）`));
+    }
     if (response.status === 204) return null;
     return response.json();
   }
@@ -135,7 +147,7 @@ const StudyAPI = (() => {
       return [];
     }).sort((first, second) => first.order - second.order);
 
-    const pointId = Demo.point(course, data.pointId)?.id
+    const pointId = (globalThis.Ocean ? Ocean.points(course).find(point => point.id === data.pointId)?.id : Demo.point(course, data.pointId)?.id)
       || course.customPoints?.find(item => item.id === data.pointId)?.id;
     return {
       body: data.body.slice(0, 25000),

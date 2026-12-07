@@ -1,0 +1,95 @@
+/* Run against a static preview; set NODE_PATH to a directory containing playwright. */
+const assert = require('node:assert/strict');
+const { chromium } = require('playwright');
+const base = process.env.CLUE_PREVIEW_URL || 'http://127.0.0.1:8876';
+(async () => {
+  const browser = await chromium.launch({ channel: 'chrome', headless: true });
+  try {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+    const page = await context.newPage();
+    const errors = [], missing = [];
+    page.on('pageerror', e => errors.push(e.message));
+    page.on('response', r => { if (r.status() >= 400) missing.push(r.url() + ' ' + r.status()); });
+    await page.goto(base + '/?appearance=minimal');
+    await page.locator('#splash-enter').click();
+    await page.waitForFunction(() => document.querySelector('#splash-screen').hidden);
+    await page.screenshot({ path: 'artifacts/appearance-preview/minimal-desktop.png' });
+    await page.locator('[data-action="toggle-theme"]').click();
+    assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
+    await page.locator('[data-action="conversation"]').first().click();
+    const draft = '这段尚未发送的复习问题，要在两种界面中保留。';
+    await page.locator('#question').fill(draft);
+    const initial = await page.evaluate(() => ({ project: state.projectId, conversation: view.conversation, points: topics().map(p => [p.id, mastery(p, 'project')]) }));
+    await page.getByRole('button', { name: '学海航行', exact: true }).click();
+    await page.waitForURL('**/story/?appearance=story');
+    await page.waitForFunction(() => !document.querySelector('.appearance-curtain'));
+    assert.equal(await page.locator('#question').inputValue(), draft);
+    const after = await page.evaluate(() => ({ project: state.projectId, conversation: view.conversation, points: topics().map(p => [p.id, mastery(p, 'project')]) }));
+    assert.deepEqual(after, initial, 'Selected course, conversation and mastery must survive the switch');
+    await page.locator('[data-action="home"]').first().click();
+    await page.screenshot({ path: 'artifacts/appearance-preview/story-desktop.png' });
+    await page.reload();
+    assert.equal(await page.locator('html').getAttribute('data-appearance'), 'story');
+    await page.locator('.dream-splash .splash-skip').click();
+    await page.locator('[data-action="projects"]').first().click();
+    await page.locator('#project-name').fill('双界面联调课程');
+    await page.locator('#project-subject').fill('计算机');
+    await page.locator('#project-form button[type="submit"]').click();
+    await page.locator('#files').setInputFiles({ name: '课堂笔记.md', mimeType: 'text/markdown', buffer: Buffer.from('# 函数依赖\n学号决定学生姓名。\n\n# 候选键\n候选键是最小的超键。') });
+    await page.waitForFunction(() => project().materials.length === 1 && parseCount === 0);
+    assert.ok(await page.locator('.atlas-island').count(), 'Uploaded knowledge appears on the story map');
+    const material = await page.evaluate(() => project().materials[0].id);
+    await page.locator('#inspector [data-action="practice"]').first().click();
+    await page.locator('#practice-form input[value="0"]').check();
+    await page.locator('#practice-form button[type="submit"]').click();
+    assert.equal(await page.evaluate(() => project().attempts.length), 1);
+    await page.locator('#dialog [data-action="close-dialog"]').click();
+    const practiced = await page.evaluate(() => topics().map(point => [point.id, mastery(point, 'project')]));
+    await page.locator('[data-action="new-chat"]').first().click();
+    await page.locator('#question').fill('解释函数依赖');
+    await page.locator('#composer').evaluate(el => el.requestSubmit());
+    await page.waitForFunction(() => current()?.messages.some(m => m.role === 'assistant') && pending.size === 0);
+    assert.ok(await page.locator('.reference-number').count(), 'Answer citations are actionable');
+    await page.locator('.reference-number').first().click();
+    assert.match(await page.locator('#dialog').innerText(), /学号|候选键/);
+    await page.locator('#dialog [data-action="close-dialog"]').click();
+    await page.getByRole('button', { name: '极简版', exact: true }).click();
+    await page.waitForURL('**/?appearance=minimal');
+    await page.waitForFunction(() => !document.querySelector('.appearance-curtain'));
+    assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
+    assert.equal(await page.evaluate(() => project().materials[0].id), material);
+    assert.deepEqual(await page.evaluate(() => topics().map(point => [point.id, mastery(point, 'project')])), practiced);
+    assert.ok(await page.evaluate(async id => Boolean(await accessFile(id)), material), 'Original file persists across appearances');
+    assert.ok(await page.locator('.reference-number').count());
+    await page.locator('[data-action="toggle-theme"]').click();
+    await page.getByRole('button', { name: '学海航行', exact: true }).click();
+    await page.waitForURL('**/story/?appearance=story');
+    await page.waitForFunction(() => !document.querySelector('.appearance-curtain'));
+    await page.locator('[data-action="home"]').first().click();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.screenshot({ path: 'artifacts/appearance-preview/story-mobile.png' });
+    for (const size of [{ width: 375, height: 812 }, { width: 844, height: 390 }]) {
+      await page.setViewportSize(size);
+      for (const name of ['chat', 'library', 'graph', 'progress', 'review']) {
+        await page.evaluate(pageName => navigate(pageName), name);
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, name + ' must fit the viewport');
+      }
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.evaluate(() => navigate('home'));
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'No mobile page overflow');
+    assert.ok(await page.getByRole('button', { name: '极简版', exact: true }).isVisible());
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.getByRole('button', { name: '极简版', exact: true }).click();
+    await page.waitForURL('**/?appearance=minimal');
+    await page.waitForFunction(() => !document.querySelector('.appearance-curtain'));
+    await page.screenshot({ path: 'artifacts/appearance-preview/minimal-mobile.png' });
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    await page.goBack();
+    await page.waitForFunction(() => !document.querySelector('.appearance-curtain'));
+    assert.equal(await page.locator('html').getAttribute('data-appearance'), 'story');
+    assert.deepEqual(errors, [], 'No script errors');
+    assert.deepEqual(missing, [], 'All assets available');
+    console.log('PASS: both appearances, drafts, navigation, upload, citations, original files, mobile, reduced motion and browser back.');
+  } finally { await browser.close(); }
+})().catch(error => { console.error(error); process.exitCode = 1; });
