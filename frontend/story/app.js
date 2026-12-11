@@ -535,9 +535,9 @@ async function addFiles(selected, destination) {
     }
     try {
       const id = Demo.id();
-      const { chunks, pageCount, note, knowledgePoints } = await StudyAPI.parseMaterial(file, kind, destination, id);
+      const { chunks, pageCount, note, knowledgePoints, category } = await StudyAPI.parseMaterial(file, kind, destination, id);
       const item = { id, name: file.name, kind, size: file.size, pageCount,
-        category: /习题|练习|试题/.test(file.name) ? '习题' : kind === 'pptx' ? '课件' : '参考资料',
+        category: category || (StudyAPI.isRemote ? '待分类' : /习题|练习|试题/.test(file.name) ? '习题' : kind === 'pptx' ? '课件' : '参考资料'),
         chunks: chunks.map((chunk, index) => ({ ...chunk, no: index + 1 })), knowledgePoints };
       files.set(item.id, file);
       try { await accessFile(item.id, file); } catch { results.push(`${file.name} 原件仅在本次页面可用`); }

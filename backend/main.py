@@ -21,7 +21,7 @@ from starlette.datastructures import UploadFile
 from starlette.formparsers import MultiPartException, MultiPartParser
 from starlette.staticfiles import StaticFiles
 
-from . import provider_settings, store
+from . import catalog, provider_settings, store, workflow_routes
 from .config import JWT_AUDIENCE, MAX_UPLOAD_BYTES, Settings
 from .documents import extract, stage
 from .models import Models
@@ -178,6 +178,7 @@ def create_app(settings: Settings | None = None):
         with request.app.state.pool.connection() as conn:
             conn.execute("SELECT 1 FROM cluedesk.browser_answer LIMIT 0")
             conn.execute("SELECT embedding FROM material_chunk LIMIT 0")
+            conn.execute("SELECT 1 FROM cluedesk.material_tag LIMIT 0")
             if settings.demo_user_id is None:
                 conn.execute("SELECT 1 FROM cluedesk.user_model LIMIT 0")
         return {"status": "ok"}
@@ -191,10 +192,18 @@ def create_app(settings: Settings | None = None):
                 return existing
 
             chunks, page_count = extract(upload)
-            vectors = request.app.state.models.embed([item.text for item in chunks])
+            models = request.app.state.models
+            vectors = models.embed([item.text for item in chunks])
+            classification = None
+            try:
+                with request.app.state.pool.connection() as conn:
+                    provider = provider_settings.chat_provider(conn, owner, settings)
+                classification = catalog.classify(models, provider, upload.filename, [c.text for c in chunks[:4]])
+            except HTTPException as exc:
+                logger.info("Material saved for later classification (HTTP %s)", exc.status_code)
             with request.app.state.pool.connection() as conn:
                 return store.save_upload(
-                    conn, project, material_id, upload, chunks, page_count, vectors, settings.file_root
+                    conn, project, material_id, upload, chunks, page_count, vectors, settings.file_root, classification
                 )
 
     @app.post(
@@ -285,6 +294,8 @@ def create_app(settings: Settings | None = None):
                 citations,
                 provider.model,
             )
+
+    workflow_routes.register(app, settings, user_id)
 
     # Both appearances share an origin, browser records and authenticated API settings.
     # Keep these routes before the static mount so API/model settings retain priority.

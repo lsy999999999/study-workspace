@@ -23,7 +23,7 @@
 
 **ClueDesk** 把「大模型答疑」和「数据库关系管理」串成了一个有故事感的学习空间：
 
-> **把你的 PPT / Word / PDF 往右下角桌宠身上一丢 → 它立刻帮你读完切片并召唤 AI → 回答自带可点击的 `[1] [2]` 原页溯源 → 自动把概念串进 SVG 知识图谱、更新学习档案掌握度，并点亮你的成长篇章与学习榜单。**
+> 上传 PPT、Word 或 PDF 后，系统解析资料并调用模型分类。围绕资料提问可以点击引用回看原文，也可以从课程或对话生成学习档案、复习计划和知识图谱。
 
 ---
 
@@ -34,11 +34,12 @@
 | **极简黑白双主题 + 开屏动画** | 纯白 / 纯黑高对比度（零花哨底色），顶部一键切换明暗，支持重播开屏动画用于答辩演示 | — |
 | **可自定义名字的互动桌宠** | 默认不设名字，点击即可给它取名；拖入任意课件立刻解析并弹出召唤气泡，答对题还会撒花欢呼 | `teaching_material` · `material_chunk` |
 | **多学科课程空间** | 内置《数据库系统概论》《高等数学》《大学英语》，支持新建任意自定义学科并自动抽取资料线索 | `study_project` · `knowledge_point` |
-| **AI 答疑与原文溯源** | 流式输出 + Markdown 排版 + 内联 `[1] [2]` 角标（支持同片段多次重复引用），点击直达对应幻灯片 | `conversation` · `chat_message` · `message_citation` |
+| **AI 答疑与原文溯源** | 模型生成完整答复后返回，界面逐字呈现并显示可点击的 `[1] [2]` 引用 | `conversation` · `chat_message` · `message_citation` |
+| **资料分类与自定义标签** | 上传后自动分类，可手动修正。给资料加多个标签，并在当前课程或全部课程按标签检索 | `teaching_material` · `cluedesk.material_tag` |
 | **交互式 SVG 知识图谱** | 支持「项目级 / 对话框级」切换，可视化展示知识点前后依赖边、掌握状态与一键追问/练题 | `knowledge_graph` · `graph_node` · `graph_edge` |
-| **学习档案与薄弱点训练** | 自动诊断擅长与薄弱摘要、生成版本化快照，按薄弱度排序生成每日复习任务并支持交互式判分 | `learning_profile` · `review_plan` · `practice_attempt` |
-| **故事化学习榜单与徽章墙** | 全学科课程榜、知识点征服榜、4 段成长冒险篇章 XP 与 6 枚互动解锁徽章 | 跨表聚合统计视图 |
-| **历史问答检索 & 安全删除** | `⌘K` / `Ctrl+K` 按关键词、时间、知识点秒搜历史对话；提供置顶/归档及带 `ON DELETE CASCADE` 二次确认删除 | `conversation` · `03_integrity_triggers.sql` |
+| **学习档案与薄弱点训练** | 生成版本化档案和分日复习任务，练习题由后端判分并保存结果 | `learning_profile` · `review_plan` · `answer_attempt` |
+| **课程探索榜** | 按已保存的知识点评估和答题结果汇总个人课程探索度 | `knowledge_point` · `profile_knowledge_assessment` · `answer_attempt` |
+| **历史问答检索** | 按关键词、日期和已标注知识点检索已保存的问答 | `conversation` · `chat_message` · `message_knowledge_point` |
 
 ---
 
@@ -90,7 +91,7 @@ open frontend/index.html
 
 启动 FastAPI 后，也可以直接打开 `http://127.0.0.1:8000/`，两套页面均会自动使用同源 `/api/v1`。在极简版“个人空间”或故事版“我的船舱”填写账号 Token。故事版的船舱中也提供连接测试和个人模型设置入口。
 
-当前后端已对接身份认证、资料上传解析、问答及原文引用、个人模型设置。**课程探索榜、练习和掌握度仍使用本机浏览器记录**，两种界面共用；没有向后端发送尚未实现的 `/projects/exploration` 或 `/attempts` 请求，也没有将本机数据标记为已同步。
+配置后端后，可在资料库打开「标签与分类」，在学习档案、图谱和复习页面打开相应的数据库记录。故事版的课程探索榜会读取 PostgreSQL 统计，极简版可在课程总览打开「数据库探索榜」。原有浏览器练习和示例数据保留在离线流程。已有数据库需要应用 [学习流程迁移](backend/04_study_workflows.sql)。
 
 验证：`python -m unittest backend.test_workspace -v` 检查两套入口及接口鉴权；原有后端集成测试需要 `CLUEDESK_TEST_DATABASE_URL` 指向已迁移的测试库。浏览器回归位于 `tests/appearance-browser.cjs` 与 `tests/appearance-api-browser.cjs`（需要 Playwright 和 Chrome）；后者应对独立测试服务运行，用 `CLUE_TEST_TOKEN_FILE` 提供测试账号凭证文件。
 

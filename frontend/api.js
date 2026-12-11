@@ -84,7 +84,7 @@ const StudyAPI = (() => {
     form.set('projectId', course.id);
     form.set('materialId', id);
     form.set('file', file);
-    const data = await request('/materials', { method: 'POST', body: form, json: false });
+    const data = await request('/materials', { method: 'POST', body: form, json: false, timeoutMs: 65000 });
     if (!Array.isArray(data.chunks) || data.chunks.length > 200) {
       throw new Error('资料响应格式有误');
     }
@@ -101,6 +101,7 @@ const StudyAPI = (() => {
     return {
       chunks,
       pageCount: Number.isSafeInteger(data.pageCount) && data.pageCount > 0 ? data.pageCount : undefined,
+      category: typeof data.category === 'string' && data.category !== 'unclassified' ? data.category : undefined,
     };
   }
 
@@ -162,12 +163,12 @@ const StudyAPI = (() => {
     health: 'GET /health (连通性检查)',
     materials: 'POST /materials (teaching_material + material_chunk + qwen3-embedding:0.6b)',
     answers: 'POST /answers (chat_message + message_citation + message_knowledge_point)',
-    projects: 'GET/POST/DELETE /projects (study_project)',
-    conversations: 'GET/POST/PATCH/DELETE /conversations (conversation)',
+    labels: 'GET /materials · PUT /projects/:id/materials/:materialId/labels',
     profiles: 'GET/POST /projects/:id/profiles (learning_profile + profile_knowledge_assessment)',
     graphs: 'GET/POST /projects/:id/graphs (knowledge_graph + graph_node + graph_edge)',
-    reviews: 'GET/POST /projects/:id/reviews (review_plan + review_task + practice_question + practice_attempt)',
-    search: 'POST /projects/:id/search (pgvector HNSW cosine Top-K + SQL filter)',
+    reviews: 'GET/POST /projects/:id/reviews · POST /attempts',
+    exploration: 'GET /projects/exploration',
+    search: 'GET /projects/:id/history',
   };
 
   async function healthCheck(customBase = null, customToken = null) {
@@ -211,6 +212,14 @@ const StudyAPI = (() => {
     setToken,
     readMetaBase,
     parseMaterial,
+    request,
+    async download(path) {
+      const response = await fetch(getBase() + path, {
+        headers: buildHeaders(false), signal: AbortSignal.timeout(30000), credentials: 'same-origin',
+      });
+      if (!response.ok) throw new Error(`原件下载失败（HTTP ${response.status}）`);
+      return response.blob();
+    },
     getAnswer,
     healthCheck,
     endpoints,

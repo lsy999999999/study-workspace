@@ -1357,14 +1357,14 @@ async function addFiles(selected, destination, viaPet = false) {
     }
     try {
       const id = Demo.id();
-      const { chunks, pageCount, note } = await StudyAPI.parseMaterial(file, kind, destination, id);
+      const { chunks, pageCount, note, category } = await StudyAPI.parseMaterial(file, kind, destination, id);
       const item = {
         id,
         name: file.name,
         kind,
         size: file.size,
         pageCount,
-        category: /习题|练习|试题|作业/.test(file.name) ? '习题' : kind === 'pptx' ? '课件' : '参考资料',
+        category: category || (StudyAPI.isRemote ? '待分类' : /习题|练习|试题|作业/.test(file.name) ? '习题' : kind === 'pptx' ? '课件' : '参考资料'),
         chunks: chunks.map((chunk, index) => ({ ...chunk, no: index + 1 })),
       };
       files.set(item.id, file);

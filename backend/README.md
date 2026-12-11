@@ -4,7 +4,7 @@ FastAPI 对接现有前端的连通性检查、资料上传和课程问答。资
 
 同一服务现在同时提供两套前端：`/` 为保留的极简版，`/story/` 为学海航行。右上角可互相切换，共用本机学习记录和登录凭证；两套入口均自动设置同源 `/api/v1`，也可继续使用独立静态服务器及原有 API 地址覆盖设置。`/model-settings` 与 API 鉴权继续使用原来的路由。
 
-当前课程探索榜与练习数据保存在浏览器，没有服务端排行榜或练习同步接口。故事版会明确显示本机记录，不将本地数据伪装成服务端统计。
+连接后端时，课程探索榜按已保存的评估与答题记录汇总。离线时两套界面沿用浏览器记录。
 
 ## 启动
 
@@ -20,10 +20,11 @@ export CLUEDESK_DATABASE_URL=postgresql:///cluedesk
 psql -X -v ON_ERROR_STOP=1 "$CLUEDESK_DATABASE_URL" \
   -f step4/01_schema.sql -f step4/02_indexes.sql -f step4/03_integrity_triggers.sql \
   -f step4/06_semantic_search.sql -f backend/01_browser_ids.sql \
-  -f backend/02_embedding_trigger.sql -f backend/03_user_model.sql
+  -f backend/02_embedding_trigger.sql -f backend/03_user_model.sql \
+  -f backend/04_study_workflows.sql
 ```
 
-上面的建表命令用于新库。已经运行旧版 ClueDesk 的数据库，只需应用 `backend/03_user_model.sql`。已经完成 Step 4、首次接入后端的数据库，按顺序执行三个 `backend/` SQL 文件。后端映射和模型设置存在独立的 `cluedesk` schema 中，课程设计的 21 张业务表继续沿用原有字段与主键。
+上面的建表命令用于新库。已运行个人模型配置版的数据库，只需应用 `backend/04_study_workflows.sql`。已经完成 Step 4、首次接入后端的数据库，按顺序执行四个 `backend/` SQL 文件。后端辅助数据存在独立的 `cluedesk` schema 中，课程设计的 21 张业务表继续沿用原有字段与主键。
 
 启动 Ollama 后执行以下命令。Ollama 负责资料和问题的向量生成，每个账号的问答使用自己绑定的模型服务。
 
@@ -62,9 +63,14 @@ python -m uvicorn backend.main:create_app --factory --host 127.0.0.1 --port 8000
 
 - `GET /api/v1/health` 检查令牌、数据库和迁移状态。模型在上传和提问时调用。
 - `GET`、`PUT`、`DELETE /api/v1/model-settings` 供当前 JWT 账号查看、保存或移除自己的模型配置。保存字段为 `baseUrl`、`model`、`apiKey`。
-- `POST /api/v1/materials` 支持有文本层的 PDF、PPTX、DOCX、UTF-8 或带 BOM 的 UTF-16 文本和 Markdown。单文件上限 50 MiB，每份最多 200 片段。PDF 与 PPTX 保留页码，纯图片资料需要先进行文字识别。相同课程内相同文件内容复用一份原件和向量。
-- `POST /api/v1/answers` 按当前用户、课程和可选资料过滤，取余弦距离最近的 6 个资料片段。提问、回答与原文引用一起落库，重试同一个消息 ID 可读取已保存的答复。
-- 课程和对话按前端传入的 ID 首次使用时建档。浏览器自带样例，以及切到远程模式前仅存在浏览器中的上传资料，需要上传到后端后才能用于远程检索。学习档案、知识图谱和复习训练仍走前端原有流程。
+- `POST /api/v1/materials` 支持有文本层的 PDF、PPTX、DOCX、TXT、Markdown。每份最多 50 MiB 和 200 片段。分类用该账号的模型，暂时失败会保留已解析的资料，可随后从「标签与分类」重试。
+- `GET /api/v1/materials` 按 `projectId`、`tag`、`category` 检索当前账号的资料。省略课程时可在该账号的所有课程查找。同名标签按 Unicode 规范化、去除多余空白后匹配，与课程和资料类别分别保存。
+- `PUT /api/v1/projects/{projectId}/materials/{materialId}/labels` 保存 `tags` 和可选 `category`。手动确认的类别会保留。相同前缀下使用 `GET /file` 下载原件，或用 `POST /classify` 再次调用模型分类。
+- `POST /api/v1/answers` 按账号、课程和可选资料取余弦距离最近的 6 个片段。完整答复生成后返回，提问、回答与原文引用一起落库。重试同一消息可读取已保存的答复。
+- `GET /api/v1/projects/{projectId}/history` 按关键词、时间范围和知识点筛选历史消息。知识点评估完成后，对应消息可按知识点查到。
+- `GET`、`POST /api/v1/projects/{projectId}/{profiles|graphs|reviews}` 读取最近结果或用个人模型生成并保存。可选 `conversationId` 指定对话。档案和图谱保留各自的范围与版本，计划从同范围档案中掌握度低于 55% 的已评估知识点出题。
+- `POST /api/v1/attempts` 接收 `questionId`、`attemptId`、`choice`，在后端判分，保存模型生成的解析和任务完成状态。`GET /api/v1/projects/exploration` 将答题得分优先用于掌握度，尚未作答时采用已保存的档案评估。探索度为掌握度达到 50% 的知识点数占比。
+- 课程和对话按前端 ID 首次使用时建档。上传资料、问答与本节生成记录会写入数据库。界面中的课程和对话管理操作及既有离线练习仍在浏览器。纯本地资料需要重新上传后，才能用于服务端检索。
 
 数据库与资料目录应共同备份。先在 `step4/STORAGE_DESIGN.md` 查看恢复方法。
 

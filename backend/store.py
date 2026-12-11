@@ -2,6 +2,7 @@ from dataclasses import asdict
 
 from fastapi import HTTPException
 
+from .catalog import save_classification
 from .config import EMBEDDING_MODEL
 from .documents import Chunk, Upload
 
@@ -75,7 +76,8 @@ def attach_existing_upload(conn, project_id, client_id, upload: Upload):
     lock_project(conn, project_id)
     row = conn.execute(
         """
-        SELECT t.material_id, t.file_hash, t.file_format, t.material_status, t.parsing_status, t.page_count
+        SELECT t.material_id, t.file_hash, t.file_format, t.material_status, t.parsing_status, t.page_count,
+               t.material_category
         FROM cluedesk.browser_material b JOIN teaching_material t USING (material_id)
         WHERE b.project_id = %s AND b.client_id = %s AND t.project_id = b.project_id
     """,
@@ -86,7 +88,7 @@ def attach_existing_upload(conn, project_id, client_id, upload: Upload):
     if not row:
         row = conn.execute(
             """
-            SELECT material_id, file_format, material_status, parsing_status, page_count
+            SELECT material_id, file_format, material_status, parsing_status, page_count, material_category
             FROM teaching_material WHERE project_id = %s AND file_hash = %s
         """,
             (project_id, upload.digest),
@@ -112,10 +114,11 @@ def attach_existing_upload(conn, project_id, client_id, upload: Upload):
     """,
         (row["material_id"],),
     ).fetchall()
-    return {"pageCount": row["page_count"], "chunks": chunks}
+    return {"pageCount": row["page_count"], "chunks": chunks, "category": row["material_category"]}
 
 
-def save_upload(conn, project_id, client_id, upload: Upload, chunks: list[Chunk], page_count, vectors, root):
+def save_upload(conn, project_id, client_id, upload: Upload, chunks: list[Chunk], page_count, vectors, root,
+                classification=None):
     existing = attach_existing_upload(conn, project_id, client_id, upload)
     if existing is not None:
         return existing
@@ -140,6 +143,8 @@ def save_upload(conn, project_id, client_id, upload: Upload, chunks: list[Chunk]
         ),
     ).fetchone()
     material_id = row["material_id"]
+    if classification is not None:
+        save_classification(conn, material_id, classification)
     conn.execute(
         "INSERT INTO cluedesk.browser_material (project_id, client_id, material_id) VALUES (%s, %s, %s)",
         (project_id, client_id, material_id),
@@ -161,7 +166,8 @@ def save_upload(conn, project_id, client_id, upload: Upload, chunks: list[Chunk]
     target = root / storage_key
     target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     upload.path.replace(target)
-    return {"pageCount": page_count, "chunks": [asdict(chunk) for chunk in chunks]}
+    return {"pageCount": page_count, "chunks": [asdict(chunk) for chunk in chunks],
+            "category": classification.category if classification else "unclassified"}
 
 
 def find_material(conn, project_id, client_id):

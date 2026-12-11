@@ -107,7 +107,26 @@ class IntegrationTest(unittest.TestCase):
         self.completions.append((request.url.host, data["model"], request.headers["authorization"]))
         if self.model_failure:
             return httpx.Response(503)
-        sources = json.loads(data["messages"][-1]["content"])["sources"]
+        supplied = json.loads(data["messages"][-1]["content"])
+        instruction = data["messages"][0]["content"]
+        structured = None
+        if '"title": "Classification"' in instruction:
+            structured = {"category": "课件", "confidence": .92}
+        elif '"title": "ProfileDraft"' in instruction:
+            structured = {"summary": "规范化学习档案", "strengths": "认识候选键", "weaknesses": "传递依赖需要复习",
+                          "assessments": [{"name": "第三范式", "mastery": .2, "evidence": "询问范式定义",
+                                           "messageIds": [supplied["messages"][0]["id"]]}]}
+        elif '"title": "GraphDraft"' in instruction:
+            structured = {"title": "数据库范式图", "nodes": [{"name": "第三范式", "description": "限制传递依赖"},
+                          {"name": "传递依赖", "description": "相关概念"}], "edges": [{"source": 1, "target": 2,
+                          "relation": "依赖", "description": "第三范式限制非主属性的传递依赖"}]}
+        elif '"title": "ReviewDraft"' in instruction:
+            structured = {"title": "范式复习计划", "goal": "辨认传递依赖", "questions": [
+                {"pointId": supplied["weakPoints"][0]["id"], "day": 0, "prompt": "第三范式主要处理什么？",
+                 "choices": ["传递依赖", "排序", "索引", "投影"], "correct": 0, "explanation": "非主属性的传递依赖。"}]}
+        if structured is not None:
+            return httpx.Response(200, json={"choices": [{"message": {"content": json.dumps(structured)}}]})
+        sources = supplied["sources"]
         body = "答案见 [[1]]，再次引用 [[1]]。[[99]]" if sources else "当前课程暂无相关资料。"
         return httpx.Response(200, json={"choices": [{"message": {"content": body}}]})
 
@@ -307,3 +326,59 @@ class IntegrationTest(unittest.TestCase):
             "/api/v1/materials", headers={**self.auth(), "Content-Length": str(51 * 1024 * 1024)}
         )
         self.assertEqual(too_large.status_code, 413)
+
+    def test_material_tags_and_backend_study_workflows(self):
+        self.set_models()
+        auth = self.auth()
+        material = "第三范式限制传递依赖。"
+        uploaded = self.upload(material.encode())
+        self.assertEqual(uploaded.json()["category"], "课件", uploaded.text)
+        self.assertEqual(self.upload(b"Another course", project="other").status_code, 200)
+        self.assertEqual(self.upload(b"Private", user=1).status_code, 200)
+        for project in ("db", "other"):
+            result = self.client.put(f"/api/v1/projects/{project}/materials/z-first/labels", headers=auth,
+                                     json={"tags": ["期末复习", "SQL", "ｓｑｌ"], "category": "复习讲义"})
+            self.assertEqual(result.status_code, 200, result.text)
+            self.assertEqual(len(result.json()["tags"]), 2)
+        result = self.client.get("/api/v1/materials", headers=auth, params={"tag": "ＳＱＬ"})
+        self.assertEqual({item["projectId"] for item in result.json()["items"]}, {"db", "other"})
+        self.assertEqual(self.client.get("/api/v1/materials", params={"tag": "SQL"},
+                                         headers=self.auth(1)).json()["items"], [])
+        self.assertEqual(self.client.get("/api/v1/projects/db/materials/z-first/file", headers=auth).text, material)
+        protected = self.client.post("/api/v1/projects/db/materials/z-first/classify", headers=auth)
+        self.assertEqual(protected.json()["category"], "复习讲义")
+
+        answer = self.answer()
+        self.assertEqual(answer.status_code, 200, answer.text)
+        prefix = "/api/v1/projects/db/"
+        project_profile = self.client.post(prefix + "profiles", headers=auth)
+        self.assertEqual(project_profile.status_code, 200, project_profile.text)
+        self.assertEqual(project_profile.json()["messageCount"], 2)
+        scope = {"conversationId": "conv-1"}
+        for resource in ("profiles", "graphs"):
+            for version in (1, 2):
+                response = self.client.post(prefix + resource, params=scope, headers=auth)
+                self.assertEqual(response.status_code, 200, response.text)
+                self.assertEqual(self.client.get(prefix + resource, params=scope, headers=auth).json()["version"], version)
+        self.assertEqual(self.client.get(prefix + "profiles", headers=auth).json()["version"], 1)
+        history = self.client.get(prefix + "history", params={"point": "第三范式", "q": "3NF"}, headers=auth)
+        self.assertEqual(len(history.json()["items"]), 1, history.text)
+        self.assertEqual(self.client.get(prefix + "history", params={"start": "2099-01-01T00:00:00Z"},
+                                         headers=auth).json()["items"], [])
+
+        response = self.client.post(prefix + "reviews", headers=auth)
+        self.assertEqual(response.status_code, 200, response.text)
+        question = response.json()["questions"][0]
+        self.assertNotIn("correct", question)
+        endpoint = "/api/v1/attempts"
+        data = {"questionId": question["id"], "attemptId": "try-1", "choice": 0}
+        self.assertEqual(self.client.post(endpoint, json=data, headers=self.auth(1)).status_code, 404)
+        graded = self.client.post(endpoint, json=data, headers=auth)
+        self.assertEqual(graded.status_code, 200, graded.text)
+        self.assertTrue(graded.json()["correct"])
+        self.assertEqual(self.client.post(endpoint, json=data, headers=auth).json(), graded.json())
+        self.assertEqual(self.client.post(endpoint, json={**data, "choice": 1}, headers=auth).status_code, 409)
+        self.assertEqual(self.client.get(prefix + "reviews", headers=auth).json()["status"], "completed")
+        ranking = self.client.get("/api/v1/projects/exploration", headers=auth)
+        self.assertEqual(ranking.status_code, 200, ranking.text)
+        self.assertEqual([(i["known"], i["attempts"]) for i in ranking.json()["items"] if i["projectId"] == "db"], [(1, 1)])

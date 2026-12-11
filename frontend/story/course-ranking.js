@@ -2,9 +2,13 @@
 
 // One exploration source for course covers, the map counters and the personal ranking.
 const CourseExploration = (() => {
-  let phase = 'local', paintFrame = null;
+  let phase = 'local', paintFrame = null, requestNumber = 0, remote = new Map(), account = '';
+  const identity = () => `${StudyAPI.getBase()}\n${StudyAPI.getToken()}`;
   function stats(course, local = Ocean.localStats(course)) {
-    return { ...local, source: 'local', stale: false };
+    if (!StudyAPI.isRemote) return { ...local, source: 'local', stale: false };
+    const saved = account === identity() ? remote.get(course.id) : null;
+    return { groups: local.groups, storms: 0, total: 0, known: 0, assessed: 0, exploration: 0,
+      ...saved, source: saved ? 'database' : 'pending', stale: false };
   }
 
   function rows() {
@@ -21,7 +25,10 @@ const CourseExploration = (() => {
   }
 
   function syncLabel() {
-    return '本机学习记录 · 两种界面共用 · 随练习即时更新';
+    if (!StudyAPI.isRemote) return '本机学习记录 · 两种界面共用 · 随练习即时更新';
+    if (phase === 'loading') return '正在读取数据库记录…';
+    if (phase === 'error') return '无法读取数据库记录，请检查连接后刷新。';
+    return phase === 'remote' ? '数据库学习记录 · 随提交练习更新' : '等待数据库记录';
   }
 
   function courseNames(list) {
@@ -87,7 +94,7 @@ const CourseExploration = (() => {
       </li>`).join('')}</ol>` : '<div class="cr-empty">海图还在等待绘制，装载资料后即可开始探索。</div>'}
       ${waiting.length ? `<section class="cr-waiting"><h3>待启航海域 <span>${waiting.length}</span></h3><p>暂无知识点，暂不参与排序和强弱比较。</p>${waiting.map(row => `<div><span>${safe(row.course.name)}</span>${courseButton(row.course, 'library', '装载资料', 'text-button')}</div>`).join('')}</section>` : ''}
       ${advice(list)}<p class="cr-definition">探索度 = 掌握度达到 50% 的知识点数 ÷ 课程知识点总数 × 100%，四舍五入到整数；同值并列。新资料中的知识点计入总数，课程规模不同，排行用于比较自己的学习覆盖情况。</p>
-      <p class="cr-data-note">课程探索度保存在此浏览器，两种界面共用。资料解析与课程问答使用你配置的学习服务。</p>`;
+      <p class="cr-data-note">${StudyAPI.isRemote ? '统计已保存的知识点评估及练习得分。' : '课程探索度保存在此浏览器，两种界面共用。'}</p>`;
     if (focusedKey) [...container.querySelectorAll('[data-course-rank-key]')].find(element => element.dataset.courseRankKey === focusedKey)?.focus({ preventScroll: true });
     document.querySelector('#dialog').scrollTop = scroll;
   }
@@ -97,10 +104,26 @@ const CourseExploration = (() => {
     paintFrame = requestAnimationFrame(() => { paintFrame = null; paint(); });
   }
 
-  function refresh() {
-    phase = 'local';
+  async function refresh() {
+    const request = ++requestNumber;
+    const currentAccount = identity();
+    if (account !== currentAccount) remote = new Map();
+    account = currentAccount;
+    phase = StudyAPI.isRemote ? 'loading' : 'local';
     queuePaint();
-    return Promise.resolve();
+    if (!StudyAPI.isRemote) return;
+    try {
+      const result = await StudyAPI.request('/projects/exploration', { method: 'GET' });
+      if (request !== requestNumber || account !== identity()) return;
+      remote = new Map(result.items.map(row => [row.projectId, row]));
+      phase = 'remote';
+      if (!document.querySelector('#dialog').open) render();
+    } catch {
+      if (request !== requestNumber || account !== identity()) return;
+      remote = new Map();
+      phase = 'error';
+    }
+    queuePaint();
   }
 
 
