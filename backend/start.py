@@ -1,6 +1,7 @@
 """Start the local ClueDesk demo with its database and both frontends."""
 
 import json
+import argparse
 import os
 import shutil
 import subprocess
@@ -33,7 +34,7 @@ def local_python():
     if not marker.exists() or marker.read_text(encoding="ascii") != fingerprint:
         run(str(python), "-m", "pip", "install", "-r", str(requirements))
         marker.write_text(fingerprint, encoding="ascii")
-    raise SystemExit(subprocess.call((str(python), "-m", "backend.start"), cwd=ROOT))
+    raise SystemExit(subprocess.call((str(python), "-m", "backend.start", *sys.argv[1:]), cwd=ROOT))
 
 
 def migrate(dsn):
@@ -88,6 +89,11 @@ def main():
 
     from .config import EMBEDDING_MODEL
 
+    parser = argparse.ArgumentParser(description="启动 ClueDesk 本机演示")
+    parser.add_argument("--ai", choices=("ollama", "codex"), default="ollama",
+                        help="问答来源。codex 使用本机已登录的 Codex 账号，ollama 使用本地 Qwen")
+    args = parser.parse_args()
+
     dsn = os.getenv("CLUEDESK_DATABASE_URL")
     if not dsn:
         if not shutil.which("docker"):
@@ -98,12 +104,19 @@ def main():
     ollama = os.getenv("CLUEDESK_OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
     chat = os.getenv("CLUEDESK_CHAT_MODEL", "qwen2.5:3b")
     chat_url = os.getenv("CLUEDESK_CHAT_URL", ollama + "/v1").rstrip("/")
+    if args.ai == "codex":
+        if not shutil.which("codex"):
+            raise RuntimeError("请先安装 Codex 命令行并执行 codex login。")
+        result = subprocess.run(["codex", "login", "status"], capture_output=True, text=True, timeout=15)
+        if result.returncode:
+            raise RuntimeError("请先执行 codex login，登录你的 Codex 账号。")
+        chat, chat_url = "codex", "codex://local"
     prepare_ollama(ollama, [EMBEDDING_MODEL] + ([chat] if chat_url == ollama + "/v1" else []))
     user = migrate(dsn)
     os.environ.update(CLUEDESK_DATABASE_URL=dsn, CLUEDESK_DEMO_USER_ID=str(user),
                       CLUEDESK_CHAT_MODEL=chat, CLUEDESK_CHAT_URL=chat_url, CLUEDESK_OLLAMA_URL=ollama)
     port = int(os.getenv("CLUEDESK_PORT", "8000"))
-    print(f"ClueDesk\n极简版 http://127.0.0.1:{port}/?appearance=minimal\n"
+    print(f"ClueDesk · 问答来源：{'Codex 已登录账号' if args.ai == 'codex' else chat}\n极简版 http://127.0.0.1:{port}/?appearance=minimal\n"
           f"航海版 http://127.0.0.1:{port}/story/?appearance=story", flush=True)
     uvicorn.run("backend.main:create_app", factory=True, host="127.0.0.1", port=port)
 

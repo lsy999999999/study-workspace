@@ -168,7 +168,7 @@
     const load = method => execute(ui, generate, async () => {
       let record;
       try {
-        record = await StudyAPI.request(path(selection, resource), { method, timeoutMs: 45000 });
+        record = await StudyAPI.request(path(selection, resource), { method, timeoutMs: 300000 });
       } catch (error) {
         if (resource === 'reviews' && ['profile_required', 'no_weak_points'].includes(error.code)) {
           ui.results.innerHTML = button(error.code === 'profile_required' ? '打开学习档案' : '更新学习档案', 'book-open', 'data-study-profile');

@@ -6,6 +6,7 @@ import re
 import httpx
 from fastapi import HTTPException
 
+from . import codex_provider
 from .config import EMBEDDING_DIMENSIONS, EMBEDDING_MODEL, ChatProvider, Settings
 
 logger = logging.getLogger(__name__)
@@ -23,7 +24,7 @@ class Models:
             response.raise_for_status()
             return response.json()
         except httpx.TimeoutException as exc:
-            raise HTTPException(504, "Model provider timed out") from exc
+            raise HTTPException(504, "模型响应超时。本机模型首次加载可能较慢，请稍后重试。") from exc
         except (httpx.HTTPError, ValueError) as exc:
             logger.warning("Model request failed (%s)", type(exc).__name__)
             raise HTTPException(502, "Model provider request failed") from exc
@@ -32,7 +33,7 @@ class Models:
         data = self.post(
             self.settings.ollama_url + "/api/embed",
             {"model": EMBEDDING_MODEL, "input": texts, "dimensions": EMBEDDING_DIMENSIONS, "truncate": False},
-            timeout if timeout is not None else 35.0 if len(texts) > 1 else 14.0,
+            timeout if timeout is not None else 90.0,
         )
         vectors = data.get("embeddings") if isinstance(data, dict) else None
         if not isinstance(vectors, list) or len(vectors) != len(texts):
@@ -59,7 +60,11 @@ class Models:
             ],
         }
         headers = {"Authorization": f"Bearer {provider.api_key}"} if provider.api_key else None
-        data = self.post(provider.base_url + "/chat/completions", payload, timeout, headers)
+        if provider.base_url == "codex://local":
+            data = {"choices": [{"message": {"content": codex_provider.complete(payload["messages"], schema.model_json_schema())}}]}
+        else:
+            budget = max(timeout, 120.0) if provider.base_url == self.settings.ollama_url + "/v1" else timeout
+            data = self.post(provider.base_url + "/chat/completions", payload, budget, headers)
         try:
             raw = data["choices"][0]["message"]["content"].strip()
             if raw.startswith("```") and raw.endswith("```"):
@@ -84,6 +89,8 @@ class Models:
                     "在有资料支持的论述后使用 [[资料编号]] 引用，只引用本轮提供的资料。"
                     "逐个回答复合问题中的各小问。证据不足时说‘本轮检索未找到足够依据’，"
                     "不能由检索结果推断整份课件没有该内容。可以提供明确标注的一般知识。"
+                    "梳理课件时，用当前片段中的目录、概念、方法和例子组织摘要；"
+                    "当前证据充足时应详细作答，历史答复中的‘依据不足’不能代替本轮判断。"
                     "直接输出答案正文，不使用 JSON。"
                 ),
             },
@@ -93,12 +100,15 @@ class Models:
                 "content": json.dumps({"question": question, "sources": materials}, ensure_ascii=False),
             },
         ]
-        data = self.post(
-            provider.base_url + "/chat/completions",
-            {"model": provider.model, "messages": messages, "stream": False, "max_tokens": 1200},
-            25.0,
-            headers,
-        )
+        if provider.base_url == "codex://local":
+            data = {"choices": [{"message": {"content": codex_provider.complete(messages)}}]}
+        else:
+            data = self.post(
+                provider.base_url + "/chat/completions",
+                {"model": provider.model, "messages": messages, "stream": False, "max_tokens": 1200},
+                120.0 if provider.base_url == self.settings.ollama_url + "/v1" else 25.0,
+                headers,
+            )
         try:
             raw = data["choices"][0]["message"]["content"]
             if not isinstance(raw, str):

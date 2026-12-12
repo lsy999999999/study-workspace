@@ -398,6 +398,17 @@ class IntegrationTest(unittest.TestCase):
         self.assertTrue({"定义：候选码。", "定义：外码。", "定义：超码。"} <= found)
         self.assertNotIn("隔离课程的外码定义", found)
 
+    def test_material_summary_samples_later_sections(self):
+        self.set_models()
+        content = "\n".join(f"第{section:02}节 " + "课程正文" * 290 for section in range(1, 21))
+        uploaded = self.upload(content.encode(), material="complete-notes")
+        self.assertEqual(uploaded.status_code, 200, uploaded.text)
+        response = self.answer(question="帮我梳理这份课件的核心重点", material="complete-notes")
+        self.assertEqual(response.status_code, 200, response.text)
+        seen = "\n".join(item["text"] for item in self.answer_sources)
+        self.assertIn("第01节", seen)
+        self.assertIn("第20节", seen)
+
     def test_saved_project_and_uploaded_details_are_account_scoped(self):
         self.set_models()
         course = {"name": "同步课程", "subject": "数据库"}

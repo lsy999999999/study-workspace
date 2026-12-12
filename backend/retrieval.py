@@ -17,10 +17,13 @@ def query_parts(question: str) -> list[str]:
 
 
 def sources_for_question(pool, models, owner, project, material, alias, question):
+    if material is not None and re.search(r"梳理|概览|概述|总结|重点|summari[sz]e|overview", question, re.IGNORECASE):
+        with pool.connection() as conn:
+            return store.overview_sources(conn, owner, project, material, alias)
     terms = query_parts(question)
     subqueries = terms if len(terms) > 1 else []
     vectors = models.embed(["Instruct: Retrieve course material relevant to the question\nQuery: " + item
-                            for item in [question, *subqueries]], timeout=16.0)
+                            for item in [question, *subqueries]])
     with pool.connection() as conn:
         overall = store.search(conn, owner, project, material, alias, vectors[0], terms[0] if len(terms) == 1 else "", 6)
         focused = [store.search(conn, owner, project, material, alias, vector, term, 3)

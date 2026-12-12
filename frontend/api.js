@@ -51,7 +51,7 @@ const StudyAPI = (() => {
     return Object.keys(headers).length ? headers : undefined;
   }
 
-  async function request(path, { method = 'POST', body, json = true, timeoutMs = 45000 } = {}) {
+  async function request(path, { method = 'POST', body, json = true, timeoutMs = 300000 } = {}) {
     const base = getBase();
     if (!base) throw new Error('当前处于离线模式，未配置后端 API 地址');
     let response;
@@ -92,7 +92,7 @@ const StudyAPI = (() => {
     form.set('projectId', course.id);
     form.set('materialId', id);
     form.set('file', file);
-    const data = await request('/materials', { method: 'POST', body: form, json: false, timeoutMs: 65000 });
+    const data = await request('/materials', { method: 'POST', body: form, json: false, timeoutMs: 300000 });
     if (!Array.isArray(data.chunks) || data.chunks.length > 200) {
       throw new Error('资料响应格式有误');
     }

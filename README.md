@@ -67,6 +67,8 @@ python3 -m backend.start
 
 Windows 用 `py -3 -m backend.start`。第一次会安装项目依赖、创建本地数据库并下载模型。终端显示 `Uvicorn running` 后，保留终端窗口，在浏览器打开 `http://127.0.0.1:8000/`。这一条命令同时启动后台和网页，演示模式可直接使用。按 `Ctrl+C` 停止服务。
 
+本机已安装并登录 Codex CLI 时，可用 `python3 -m backend.start --ai codex` 将学习问答交给 Codex。仍需打开 Ollama 进行资料向量生成。
+
 航海版可直接打开 `http://127.0.0.1:8000/story/?appearance=story`。个人 Token 和模型 Key 的启动方式见 [后端说明](backend/README.md)。
 
 ## 启动离线页面

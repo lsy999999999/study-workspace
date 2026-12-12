@@ -803,7 +803,7 @@ function renderChat(scrollToEnd = false) {
       <div id="chat-scroll" class="chat-scroll">
         <div class="chat-inner ${hasChat ? 'transcript' : 'fresh-inner'}">
           ${hasChat ? conv.messages.map(m => messageMarkup(m, m.id === lastAssistantId)).join('') : emptyChatMarkup()}
-          ${conv && pending.has(conv.id) ? `<div class="typing" role="status"><span>正在检索课程资料与知识线索</span><i></i><i></i><i></i></div>` : ''}
+          ${conv && pending.has(conv.id) ? `<div class="typing" role="status"><span>正在检索资料并生成回答，本机模型首次加载可能需要一两分钟</span><i></i><i></i><i></i></div>` : ''}
         </div>
       </div>
       ${composerMarkup()}
@@ -1478,8 +1478,8 @@ async function requestAnswer(c, conv, msg, retryId = null) {
   try {
     const result = await StudyAPI.getAnswer(c, conv, msg, msg.materialId);
     reply = Demo.message('assistant', result.body, result);
-  } catch {
-    reply = Demo.message('error', '答复暂时不可用，请检查网络或后端接口配置。', { replyTo: msg.id });
+  } catch (error) {
+    reply = Demo.message('error', error.message || '答复暂时不可用，请稍后重试。', { replyTo: msg.id });
   }
 
   const idx = retryId ? conv.messages.findIndex(item => item.id === retryId) : -1;

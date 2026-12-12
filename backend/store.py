@@ -228,6 +228,27 @@ def history(conn, conversation_id):
     ).fetchall()
 
 
+def overview_sources(conn, user_id, project_id, material_id, selected_alias):
+    return conn.execute("""
+        WITH ordered AS (
+            SELECT ch.material_id AS source_id, ch.chunk_no, ch.chunk_content AS quoted,
+                   tm.material_name AS title, ntile(10) OVER (ORDER BY ch.material_id, ch.chunk_no) AS bucket,
+                   row_number() OVER (ORDER BY ch.material_id, ch.chunk_no) AS position,
+                   count(*) OVER () AS total
+            FROM material_chunk ch JOIN teaching_material tm USING (material_id)
+            JOIN study_project p USING (project_id)
+            WHERE p.user_id = %s AND p.project_id = %s AND p.project_status = 'active'
+              AND tm.material_id = %s AND tm.material_status = 'active' AND tm.parsing_status = 'completed'
+        ), representatives AS (
+            SELECT DISTINCT ON (bucket) * FROM ordered ORDER BY bucket, length(quoted) DESC, chunk_no
+        ), selected AS (
+            SELECT * FROM ordered WHERE position <= 2 OR position >= total - 1 UNION SELECT * FROM representatives
+        )
+        SELECT source_id, chunk_no AS "chunkNo", quoted, title, %s AS "materialId"
+        FROM selected ORDER BY source_id, chunk_no
+    """, (user_id, project_id, material_id, selected_alias)).fetchall()
+
+
 def saved_answer(conn, conversation_id, client_id, question, selected_alias):
     row = conn.execute(
         """

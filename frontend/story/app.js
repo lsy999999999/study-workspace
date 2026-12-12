@@ -601,8 +601,8 @@ async function requestAnswer(course, conversation, message, retryId = null) {
   try {
     const result = await StudyAPI.getAnswer(course, conversation, message, message.materialId);
     reply = Demo.message('assistant', result.body, result);
-  } catch {
-    reply = Demo.message('error', '答复暂时不可用。', { replyTo: message.id });
+  } catch (error) {
+    reply = Demo.message('error', error.message || '答复暂时不可用，请稍后重试。', { replyTo: message.id });
   }
   const index = retryId ? conversation.messages.findIndex(item => item.id === retryId) : -1;
   if (index >= 0) conversation.messages.splice(index, 1, reply);

@@ -12,6 +12,10 @@ FastAPI 对接现有前端的连通性检查、资料上传和课程问答。资
 2. 在项目根目录打开终端，执行 `python3 -m backend.start`。Windows 执行 `py -3 -m backend.start`。初次启动会下载镜像和模型，等待终端显示 `Uvicorn running`。
 3. 保留终端窗口，浏览器打开 `http://127.0.0.1:8000/`。航海版地址为 `http://127.0.0.1:8000/story/?appearance=story`。网页由同一个后端提供，演示模式无须填写 Token 或模型 Key。
 
+这台 Mac 也可以使用已登录的 Codex 账号进行问答、分类和知识整理。安装 Codex CLI 并完成 `codex login` 后运行 `python3 -m backend.start --ai codex`。启动器会显示「问答来源：Codex 已登录账号」。向量生成继续使用本机 Ollama，课件片段和提问通过 CLI 发送给 Codex，计入该账号使用额度。每次调用均为独立的文本任务，关闭工具和个人配置加载。
+
+本机首次加载模型或生成较长答案可能需要一两分钟。页面会持续显示处理中，错误时显示后端返回的具体提示。
+
 `Ctrl+C` 停止网页和 API。`docker compose stop db` 可停止演示数据库，同时保留数据。已有专用 PostgreSQL 和 pgvector 的用户可先设置 `CLUEDESK_DATABASE_URL`，启动器会使用指定库。已有正式配置的团队继续采用下面的 JWT 启动方式。
 
 ## 手动启动及个人账号
