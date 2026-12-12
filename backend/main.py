@@ -21,7 +21,7 @@ from starlette.datastructures import UploadFile
 from starlette.formparsers import MultiPartException, MultiPartParser
 from starlette.staticfiles import StaticFiles
 
-from . import catalog, provider_settings, store, workflow_routes
+from . import catalog, provider_settings, retrieval, store, workflow_routes
 from .config import JWT_AUDIENCE, MAX_UPLOAD_BYTES, Settings
 from .documents import extract, stage
 from .models import Models
@@ -277,11 +277,7 @@ def create_app(settings: Settings | None = None):
             provider = provider_settings.chat_provider(conn, owner, settings)
             previous = store.history(conn, conversation)
 
-        (vector,) = models.embed(
-            ["Instruct: Retrieve course material relevant to the question\nQuery: " + payload.question]
-        )
-        with pool.connection() as conn:
-            sources = store.search(conn, owner, project, scoped, payload.materialId, vector)
+        sources = retrieval.sources_for_question(pool, models, owner, project, scoped, payload.materialId, payload.question)
         body, citations = models.answer(payload.question, previous, sources, provider)
         with pool.connection() as conn:
             return store.save_answer(

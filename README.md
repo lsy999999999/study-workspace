@@ -57,7 +57,19 @@ flowchart LR
 
 ---
 
-## 3 秒钟跑起来
+## 启动完整演示
+
+第一次先安装 Python 3.11 或更新版本、Docker Desktop 和 Ollama，并打开 Docker Desktop 和 Ollama。之后在项目文件夹中打开终端，运行：
+
+```bash
+python3 -m backend.start
+```
+
+Windows 用 `py -3 -m backend.start`。第一次会安装项目依赖、创建本地数据库并下载模型。终端显示 `Uvicorn running` 后，保留终端窗口，在浏览器打开 `http://127.0.0.1:8000/`。这一条命令同时启动后台和网页，演示模式可直接使用。按 `Ctrl+C` 停止服务。
+
+航海版可直接打开 `http://127.0.0.1:8000/story/?appearance=story`。个人 Token 和模型 Key 的启动方式见 [后端说明](backend/README.md)。
+
+## 启动离线页面
 
 不需要 `npm install`，零构建直接启动：
 

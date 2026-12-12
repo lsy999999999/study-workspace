@@ -3,6 +3,7 @@ from typing import Annotated
 
 from fastapi import Depends, HTTPException, Query, Request
 from fastapi.responses import FileResponse
+from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, Field, StringConstraints
 
 from . import catalog, provider_settings, store, study_workflows as study
@@ -17,8 +18,39 @@ class Attempt(BaseModel):
     choice: int = Field(ge=0, le=3, strict=True)
 
 
+class CourseDetails(BaseModel):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120, pattern=r"^[^\x00]+$")]
+    subject: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120, pattern=r"^[^\x00]+$")]
+    description: Annotated[str, StringConstraints(max_length=2000, pattern=r"^[^\x00]*$")] = ""
+
+
 def register(app, settings, user_id):
     Owner = Annotated[int, Depends(user_id)]
+
+    @app.get("/api/v1/projects")
+    def projects(request: Request, owner: Owner):
+        with request.app.state.pool.connection() as conn:
+            items = conn.execute("""
+                SELECT b.client_id AS id, p.project_name AS name, p.course_name AS subject,
+                       p.project_description AS description
+                FROM cluedesk.browser_project b JOIN study_project p USING (project_id)
+                WHERE b.user_id = %s AND p.user_id = b.user_id AND p.project_status = 'active'
+                ORDER BY p.project_id
+            """, (owner,)).fetchall()
+        return {"items": items}
+
+    @app.put("/api/v1/projects/{project_id}")
+    def save_project(project_id: BrowserKey, body: CourseDetails, request: Request, owner: Owner):
+        try:
+            with request.app.state.pool.connection() as conn:
+                internal = store.ensure_project(conn, owner, project_id)
+                conn.execute("""
+                    UPDATE study_project SET project_name = %s, course_name = %s, project_description = %s
+                    WHERE project_id = %s AND user_id = %s
+                """, (body.name, body.subject, body.description, internal, owner))
+        except UniqueViolation as exc:
+            raise HTTPException(409, "该账号已有同名课程。") from exc
+        return {"id": project_id}
 
     @app.get("/api/v1/materials")
     def materials(request: Request, owner: Owner, projectId: BrowserKey | None = None,
@@ -51,6 +83,17 @@ def register(app, settings, user_id):
             raise HTTPException(404, "资料原件不可用。")
         return FileResponse(path, filename=row["original_filename"], media_type="application/octet-stream",
                             headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"})
+
+    @app.get("/api/v1/projects/{project_id}/materials/{material_id}")
+    def material_details(project_id: BrowserKey, material_id: BrowserKey, request: Request, owner: Owner):
+        with request.app.state.pool.connection() as conn:
+            project, _ = study.project_scope(conn, owner, project_id, None)
+            source = store.find_material(conn, project, material_id)
+            chunks = conn.execute("""
+                SELECT chunk_no AS no, page_or_slide_no AS page, COALESCE(section_title, '') AS title,
+                       chunk_content AS text FROM material_chunk WHERE material_id = %s ORDER BY chunk_no
+            """, (source,)).fetchall()
+        return {"chunks": chunks}
 
     @app.post("/api/v1/projects/{project_id}/materials/{material_id}/classify")
     def classify_material(project_id: BrowserKey, material_id: BrowserKey, request: Request, owner: Owner):
@@ -136,7 +179,9 @@ def register(app, settings, user_id):
                                   "AND point_status = 'active' ORDER BY knowledge_point_id LIMIT 40", (project,)).fetchall()
             provider = provider_settings.chat_provider(conn, owner, settings)
         draft = request.app.state.models.structured(provider, "从消息和资料中选出知识点并标注关系。"
-            "已有同义名称尽量复用；只选当前证据涵盖的点。边的 source、target 使用 nodes 数组从 1 开始的序号。",
+            "已有同义名称尽量复用；只选当前证据涵盖的点。以真实的前置、派生、包含或对比关系连边，"
+            "用说明指出形成关系的依据；不要因为上传时间、页码或出现次序而连边。前置关系由基础指向后续概念。"
+            "边的 source、target 使用 nodes 数组从 1 开始的序号。没有可说明的关系时让节点独立。",
             {"messages": messages, "materials": materials_, "knownPoints": points}, study.GraphDraft)
         with pool.connection() as conn:
             return study.save_graph(conn, project, conversation, draft, messages, materials_, provider.model)
@@ -154,11 +199,11 @@ def register(app, settings, user_id):
             project, conversation = study.project_scope(conn, owner, project_id, conversationId)
             profile_ = study.latest_profile(conn, project, conversation) if project else None
             if not profile_:
-                raise HTTPException(409, "请先在同一范围生成学习档案。")
+                raise HTTPException(409, {"code": "profile_required", "message": "请先在同一范围生成学习档案。"})
             weak = {item["id"]: item for item in profile_["assessments"]
                     if item["mastery"] is not None and item["mastery"] < .55}
             if not weak:
-                raise HTTPException(409, "当前档案没有已确认的薄弱知识点。")
+                raise HTTPException(409, {"code": "no_weak_points", "message": "当前档案没有已确认的薄弱知识点。请先通过问答说明卡在哪里，再更新档案。"})
             provider = provider_settings.chat_provider(conn, owner, settings)
         draft = request.app.state.models.structured(provider, "为给定薄弱知识点生成近期复习计划和单项选择题。"
             "pointId 从输入选取；day 是从今天开始的天数偏移；correct 是正确选项从 0 开始的序号。每题给出解析。",

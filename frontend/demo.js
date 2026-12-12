@@ -369,6 +369,8 @@ const Demo = (() => {
 
   function allPoints(project) {
     if (!project) return [];
+    const remote = globalThis.StudySync?.graphFor(project);
+    if (remote) return remote.points;
     const preset = course(project)?.points || [];
     const custom = Array.isArray(project.customPoints) ? project.customPoints : [];
     return [...preset, ...custom];
@@ -376,9 +378,11 @@ const Demo = (() => {
 
   function allEdges(project) {
     if (!project) return [];
+    const remote = globalThis.StudySync?.graphFor(project);
+    if (remote) return remote.edges;
     const preset = course(project)?.edges || [];
     const custom = Array.isArray(project.customEdges) ? project.customEdges : [];
-    return [...preset, ...custom];
+    return [...preset, ...custom.filter(edge => edge.label !== '顺序递进')];
   }
 
   const point = (project, pointId) => allPoints(project).find(item => item.id === pointId);
@@ -649,22 +653,7 @@ const Demo = (() => {
       };
       added.push(pt);
     }
-    if (added.length) {
-      const prevLast = project.customPoints[project.customPoints.length - 1];
-      project.customPoints.push(...added);
-      let prev = prevLast;
-      for (const pt of added) {
-        if (prev) {
-          project.customEdges.push({
-            from: prev.id,
-            to: pt.id,
-            label: '顺序递进',
-            note: `在《${material.name}》中由「${prev.name}」衔接至「${pt.name}」。`,
-          });
-        }
-        prev = pt;
-      }
-    }
+    project.customPoints.push(...added);
   }
 
   return {

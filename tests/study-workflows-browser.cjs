@@ -45,6 +45,13 @@ const token = fs.readFileSync(process.env.CLUE_TEST_TOKEN_FILE, 'utf8').trim();
     await page.waitForFunction(() => streaming.size === 0);
     const course = await page.evaluate(() => project().id);
 
+    await page.evaluate(() => navigate('review', { scope: 'project' }));
+    await page.getByRole('button', { name: '数据库复习计划' }).click();
+    await dialog.getByRole('button', { name: '生成复习计划' }).click();
+    await dialog.getByText('请先在同一范围生成学习档案。', { exact: true }).waitFor();
+    await dialog.getByRole('button', { name: '打开学习档案' }).waitFor();
+    await dialog.locator('[data-action="close-dialog"]').click();
+
     for (const [view, open, generate, result] of [
       ['progress', '数据库学习档案', '生成学习档案', '规范化学习档案'],
       ['graph', '数据库知识图谱', '生成知识图谱', '数据库范式图'],
@@ -63,6 +70,10 @@ const token = fs.readFileSync(process.env.CLUE_TEST_TOKEN_FILE, 'utf8').trim();
     await page.getByRole('button', { name: '学海航行', exact: true }).click();
     await page.waitForURL('**/story/?appearance=story');
     await page.waitForFunction(() => !document.querySelector('.appearance-curtain'));
+    await page.evaluate(() => navigate('graph', { scope: 'project' }));
+    await page.waitForFunction(() => topics().some(point => point.id.startsWith('kg-')));
+    assert.deepEqual(await page.evaluate(() => relationships().map(edge => edge.label)), ['依赖']);
+    await page.getByRole('button', { name: '数据库知识图谱' }).waitFor();
     await page.setViewportSize({ width: 390, height: 844 });
     await page.evaluate(() => actions.leaderboard());
     await dialog.getByText(/数据库学习记录/).waitFor();
@@ -71,6 +82,36 @@ const token = fs.readFileSync(process.env.CLUE_TEST_TOKEN_FILE, 'utf8').trim();
     assert.equal(await rank.getAttribute('data-exploration'), '50');
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
     assert.deepEqual(errors, []);
+    const fresh = await browser.newPage();
+    await fresh.addInitScript(value => {
+      localStorage.setItem('study-api-token-override', value);
+      sessionStorage.setItem('study-splash-seen', '1');
+    }, token);
+    await fresh.goto(`${base}/?appearance=minimal`);
+    await fresh.evaluate(async projectId => {
+      const form = new FormData();
+      form.set('projectId', projectId);
+      form.set('materialId', 'api-only-material');
+      form.set('file', new File(['这份资料只通过 API 上传。'], '接口资料.txt'));
+      await StudyAPI.request('/materials', { body: form, json: false });
+    }, course);
+    await fresh.locator('.course-card').first().click();
+    await fresh.evaluate(() => navigate('library'));
+    await fresh.getByRole('heading', { name: '范式笔记.txt', exact: true }).waitFor();
+    await fresh.getByRole('heading', { name: '接口资料.txt', exact: true }).waitFor();
+    await fresh.locator('.material-row').filter({ hasText: '范式笔记.txt' }).getByRole('button', { name: '查看' }).click();
+    await fresh.locator('#dialog .excerpt').getByText(/第三范式限制传递依赖/).waitFor();
+    await fresh.close();
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.locator('#dialog [data-action="close-dialog"]').click();
+    await page.evaluate(() => actions['select-material']());
+    const [chooser] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      page.locator('#dialog [data-action="upload"]').click(),
+    ]);
+    assert.equal(await page.locator('#dialog').evaluate(element => element.open), false);
+    await chooser.setFiles({ name: '弹窗上传.txt', mimeType: 'text/plain', buffer: Buffer.from('关闭弹窗后上传的资料。') });
+    await page.waitForFunction(() => parseCount === 0 && project().materials.some(m => m.name === '弹窗上传.txt'));
     console.log('PASS: model category, editable labels, exact filter, saved profile/graph/review, grading and mobile story ranking.');
   } finally {
     await browser.close();

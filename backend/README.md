@@ -6,7 +6,15 @@ FastAPI 对接现有前端的连通性检查、资料上传和课程问答。资
 
 连接后端时，课程探索榜按已保存的评估与答题记录汇总。离线时两套界面沿用浏览器记录。
 
-## 启动
+## 一条命令启动本地演示
+
+1. 安装 Python 3.11+、Docker Desktop 和 Ollama。先打开 Docker Desktop 和 Ollama，等待它们启动。
+2. 在项目根目录打开终端，执行 `python3 -m backend.start`。Windows 执行 `py -3 -m backend.start`。初次启动会下载镜像和模型，等待终端显示 `Uvicorn running`。
+3. 保留终端窗口，浏览器打开 `http://127.0.0.1:8000/`。航海版地址为 `http://127.0.0.1:8000/story/?appearance=story`。网页由同一个后端提供，演示模式无须填写 Token 或模型 Key。
+
+`Ctrl+C` 停止网页和 API。`docker compose stop db` 可停止演示数据库，同时保留数据。已有专用 PostgreSQL 和 pgvector 的用户可先设置 `CLUEDESK_DATABASE_URL`，启动器会使用指定库。已有正式配置的团队继续采用下面的 JWT 启动方式。
+
+## 手动启动及个人账号
 
 在仓库根目录执行。需要 Python 3.11+、已启用 pgvector 的 PostgreSQL 17 和 Ollama。
 
@@ -66,11 +74,11 @@ python -m uvicorn backend.main:create_app --factory --host 127.0.0.1 --port 8000
 - `POST /api/v1/materials` 支持有文本层的 PDF、PPTX、DOCX、TXT、Markdown。每份最多 50 MiB 和 200 片段。分类用该账号的模型，暂时失败会保留已解析的资料，可随后从「标签与分类」重试。
 - `GET /api/v1/materials` 按 `projectId`、`tag`、`category` 检索当前账号的资料。省略课程时可在该账号的所有课程查找。同名标签按 Unicode 规范化、去除多余空白后匹配，与课程和资料类别分别保存。
 - `PUT /api/v1/projects/{projectId}/materials/{materialId}/labels` 保存 `tags` 和可选 `category`。手动确认的类别会保留。相同前缀下使用 `GET /file` 下载原件，或用 `POST /classify` 再次调用模型分类。
-- `POST /api/v1/answers` 按账号、课程和可选资料取余弦距离最近的 6 个片段。完整答复生成后返回，提问、回答与原文引用一起落库。重试同一消息可读取已保存的答复。
+- `POST /api/v1/answers` 按账号、课程和可选资料检索。单问取最多 6 个片段，复合问题逐项检索并合并最多 12 个片段。完整答复生成后返回，提问、回答与原文引用一起落库。
 - `GET /api/v1/projects/{projectId}/history` 按关键词、时间范围和知识点筛选历史消息。知识点评估完成后，对应消息可按知识点查到。
 - `GET`、`POST /api/v1/projects/{projectId}/{profiles|graphs|reviews}` 读取最近结果或用个人模型生成并保存。可选 `conversationId` 指定对话。档案和图谱保留各自的范围与版本，计划从同范围档案中掌握度低于 55% 的已评估知识点出题。
 - `POST /api/v1/attempts` 接收 `questionId`、`attemptId`、`choice`，在后端判分，保存模型生成的解析和任务完成状态。`GET /api/v1/projects/exploration` 将答题得分优先用于掌握度，尚未作答时采用已保存的档案评估。探索度为掌握度达到 50% 的知识点数占比。
-- 课程和对话按前端 ID 首次使用时建档。上传资料、问答与本节生成记录会写入数据库。界面中的课程和对话管理操作及既有离线练习仍在浏览器。纯本地资料需要重新上传后，才能用于服务端检索。
+- 课程创建、上传资料、问答与生成记录会写入数据库。两个界面会载入账号的课程及当前课程的资料，生成后的数据库图谱直接用于图谱主页面。既有离线资料需重新上传才能用于服务端检索。对话置顶、归档与浏览器中的离线练习仍保存在本机。
 
 数据库与资料目录应共同备份。先在 `step4/STORAGE_DESIGN.md` 查看恢复方法。
 

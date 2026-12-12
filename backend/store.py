@@ -185,7 +185,7 @@ def find_material(conn, project_id, client_id):
     return row["material_id"]
 
 
-def search(conn, user_id, project_id, material_id, selected_alias, vector):
+def search(conn, user_id, project_id, material_id, selected_alias, vector, term="", limit=6):
     return conn.execute(
         """
         WITH candidates AS MATERIALIZED (
@@ -198,8 +198,9 @@ def search(conn, user_id, project_id, material_id, selected_alias, vector):
               AND tm.material_status = 'active' AND tm.parsing_status = 'completed'
               AND ch.embedding_model = %s AND ch.embedding IS NOT NULL
         ), nearest AS (
-            SELECT source_id, chunk_no, quoted, title, embedding <=> %s::vector(1024) AS distance
-            FROM candidates ORDER BY distance, source_id, chunk_no LIMIT 6
+            SELECT source_id, chunk_no, quoted, title, embedding <=> %s::vector(1024) AS distance,
+                   NULLIF(strpos(lower(quoted), lower(NULLIF(%s, ''))), 0) IS NOT NULL AS exact
+            FROM candidates ORDER BY exact DESC, distance, source_id, chunk_no LIMIT %s
         )
         SELECT n.source_id, n.chunk_no AS "chunkNo", n.quoted, n.title,
                COALESCE(%s, b.client_id, 'db-material-' || n.source_id) AS "materialId"
@@ -208,9 +209,9 @@ def search(conn, user_id, project_id, material_id, selected_alias, vector):
             WHERE b.project_id = %s AND b.material_id = n.source_id
             ORDER BY mapped_at, client_id LIMIT 1
         ) b ON true
-        ORDER BY n.distance, n.source_id, n.chunk_no
+        ORDER BY n.exact DESC, n.distance, n.source_id, n.chunk_no
     """,
-        (user_id, project_id, material_id, material_id, EMBEDDING_MODEL, vector, selected_alias, project_id),
+        (user_id, project_id, material_id, material_id, EMBEDDING_MODEL, vector, term, limit, selected_alias, project_id),
     ).fetchall()
 
 

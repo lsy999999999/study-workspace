@@ -56,7 +56,7 @@ async function accessFile(id, file) {
 
 function save() {
   try {
-    localStorage.setItem(storageKey, JSON.stringify(state));
+    localStorage.setItem(storageKey, JSON.stringify(globalThis.StudySync?.keepLocal() || state));
   } catch { notify('浏览器存储已满或不可用，近期操作仅保留在当前页面。'); }
   document.dispatchEvent(new CustomEvent('study:state-changed'));
 }
@@ -132,6 +132,7 @@ function renderTopbar() {
 }
 
 function pointsInScope() {
+  if (view.page === 'graph' && globalThis.StudySync?.graphFor(project())) return topics();
   if (view.scope !== 'conversation' || !current()) return topics();
   const ids = new Set(current().messages.map(message => message.pointId).filter(Boolean));
   return topics().filter(point => ids.has(point.id));
@@ -200,7 +201,7 @@ function renderInspector() {
           <li>
             <button class="trail-item ${item.id === suggested?.id ? 'trail-current' : ''}" data-action="point" data-id="${item.id}" ${item.id === suggested?.id ? 'aria-current="true"' : ''}>
               <span class="trail-icon ${item.color}">${icon(item.icon)}</span>
-              <span class="trail-copy"><strong>${item.name}</strong><small>${item.subtitle}</small></span>
+              <span class="trail-copy"><strong>${safe(item.name)}</strong><small>${safe(item.subtitle)}</small></span>
               ${icon('chevron-right')}
             </button>
             ${rows[index + 1] ? `<span class="trail-edge">${relationships()[index]?.label || ''}</span>` : ''}
@@ -377,11 +378,11 @@ function renderGraph() {
     <div class="graph-chain" aria-label="知识点关系">${points.map((item, index) => {
       const edge = index > 0 && edgeBetween(points[index - 1].id, item.id);
       return `${edge ? `<div class="graph-connector"><span>${edge.label}</span><i></i></div>` : ''}
-        <button class="graph-node ${item.color} ${item.id === selected.id ? 'active' : ''}" data-action="point" data-id="${item.id}" aria-pressed="${item.id === selected.id}">${icon(item.icon)}<strong>${item.name}</strong></button>`;
+        <button class="graph-node ${item.color} ${item.id === selected.id ? 'active' : ''}" data-action="point" data-id="${item.id}" aria-pressed="${item.id === selected.id}">${icon(item.icon)}<strong>${safe(item.name)}</strong></button>`;
     }).join('')}</div>
     <article class="point-info">
-      <h2>${selected.name}</h2><p>${selected.explanation}</p>
-      ${relations.map(edge => `<div class="relation"><button class="text-button" data-action="point" data-id="${edge.from === selected.id ? edge.to : edge.from}">${pointById(edge.from).name} → ${pointById(edge.to).name}</button><p>${edge.note}</p></div>`).join('')}
+      <h2>${safe(selected.name)}</h2><p>${safe(selected.explanation)}</p>
+      ${relations.map(edge => `<div class="relation"><button class="text-button" data-action="point" data-id="${edge.from === selected.id ? edge.to : edge.from}">${safe(pointById(edge.from).name)} → ${safe(pointById(edge.to).name)}</button><p>${safe(edge.note)}</p></div>`).join('')}
       <div class="page-actions">
         <button class="primary-button" data-action="ask-point" data-id="${selected.id}">${icon('messages-square')}提问</button>
         <button class="outline-button" data-action="practice" data-id="${selected.id}">${icon('target')}练一道题</button>
@@ -406,7 +407,7 @@ function renderProgress() {
     <div class="page-subheading"><h2>知识点掌握情况</h2>${project().demo && !scoped ? '<span class="small-label">初始值为示例</span>' : ''}</div>
     ${points.length ? points.map(item => {
       const level = mastery(item);
-      return `<div class="mastery-row"><button class="text-button" data-action="point" data-id="${item.id}">${item.name}</button><progress value="${level ?? 0}" max="100" aria-label="${item.name}掌握度"></progress><strong>${level == null ? '未测' : level + '%'}</strong>${iconButton('target', '练习 ' + item.name, 'practice', `data-id="${item.id}"`)}</div>`;
+      return `<div class="mastery-row"><button class="text-button" data-action="point" data-id="${item.id}">${safe(item.name)}</button><progress value="${level ?? 0}" max="100" aria-label="${safe(item.name)}掌握度"></progress><strong>${level == null ? '未测' : level + '%'}</strong>${iconButton('target', '练习 ' + safe(item.name), 'practice', `data-id="${item.id}"`)}</div>`;
     }).join('') : '<div class="empty-state">这个范围里还没有知识点评估。</div>'}
     <div class="page-actions"><button class="primary-button" data-action="navigate" data-page="review">${icon('scroll-text')}查看复习计划</button><button class="outline-button" data-action="leaderboard">${icon('trophy')}学习榜单</button></div>`,
     spanScope());
@@ -418,7 +419,7 @@ function renderReview() {
     <div class="page-subheading"><h2>建议练习</h2></div>
     ${list.length ? list.map(item => {
       const level = mastery(item);
-      return `<article class="review-row"><span class="item-icon ${item.color}">${icon(item.icon)}</span><div><h3>${item.name}</h3><p>${item.subtitle}</p></div><span class="small-label">${level == null ? '未测' : '掌握度 ' + level + '%'}</span><button class="outline-button" data-action="practice" data-id="${item.id}">开始练习</button></article>`;
+      return `<article class="review-row"><span class="item-icon ${item.color}">${icon(item.icon)}</span><div><h3>${safe(item.name)}</h3><p>${safe(item.subtitle)}</p></div><span class="small-label">${level == null ? '未测' : '掌握度 ' + level + '%'}</span><button class="outline-button" data-action="practice" data-id="${item.id}">开始练习</button></article>`;
     }).join('') : '<div class="empty-state">这个范围里还没有复习任务。</div>'}`, spanScope());
 }
 
@@ -457,9 +458,15 @@ function closeDialog() {
   if ($('#dialog').open) $('#dialog').close();
 }
 
-function showSource(id, number) {
+async function showSource(id, number) {
   const material = project().materials.find(item => item.id === id);
   if (!material) return;
+  if (material.serverOnly && !material.chunks.length) {
+    const course = project();
+    try { material.chunks = (await StudySync.lookupMaterial(course, material)).chunks; }
+    catch (error) { return notify(error.message); }
+    if (course !== project() || !course.materials.includes(material)) return;
+  }
   const chunk = material.chunks.find(item => item.no === Number(number)) || material.chunks[0];
   const index = material.chunks.indexOf(chunk);
   showDialog(material.name, `
@@ -477,7 +484,9 @@ async function openOriginal(id) {
   const material = project().materials.find(item => item.id === id);
   if (!material) return;
   try {
-    const file = files.get(id) || await accessFile(id);
+    const file = material.serverOnly ? await StudySync.original(project(), material)
+      : files.get(id) || await accessFile(id).catch(() => null)
+        || (material.remote ? await StudySync.original(project(), material) : null);
     if (!file) return notify('浏览器未保留原件，可以重新上传。');
     const url = URL.createObjectURL(material.kind === 'pdf' ? new Blob([file], { type: 'application/pdf' }) : file);
     const link = document.createElement('a');
@@ -513,6 +522,7 @@ function useMaterial(id) {
 
 function beginUpload() {
   uploadTarget = project().id;
+  closeDialog();
   $('#files').click();
 }
 
@@ -523,6 +533,7 @@ async function addFiles(selected, destination) {
   parseCount++;
   renderInspector();
   closeDialog();
+  notify(StudyAPI.isRemote ? '正在上传并解析资料，请稍候…' : '正在解析资料，请稍候…');
   for (const file of selected) {
     const kind = file.name.split('.').pop()?.toLowerCase();
     if (!Materials.accept.has(kind)) {
@@ -538,7 +549,7 @@ async function addFiles(selected, destination) {
       const { chunks, pageCount, note, knowledgePoints, category } = await StudyAPI.parseMaterial(file, kind, destination, id);
       const item = { id, name: file.name, kind, size: file.size, pageCount,
         category: category || (StudyAPI.isRemote ? '待分类' : /习题|练习|试题/.test(file.name) ? '习题' : kind === 'pptx' ? '课件' : '参考资料'),
-        chunks: chunks.map((chunk, index) => ({ ...chunk, no: index + 1 })), knowledgePoints };
+        remote: StudyAPI.isRemote, chunks: chunks.map((chunk, index) => ({ ...chunk, no: index + 1 })), knowledgePoints };
       files.set(item.id, file);
       try { await accessFile(item.id, file); } catch { results.push(`${file.name} 原件仅在本次页面可用`); }
       destination.materials.push(item);
@@ -782,7 +793,7 @@ document.addEventListener('click', event => {
   if (event.target === $('#dialog')) closeDialog();
 });
 
-document.addEventListener('submit', event => {
+document.addEventListener('submit', async event => {
   const form = event.target;
   event.preventDefault();
   if (form.id === 'composer') ask($('#question').value);
@@ -793,7 +804,13 @@ document.addEventListener('submit', event => {
     if (!name || !subject) return notify('请填写课程名称和学科。');
     if (state.projects.some(item => item.name === name && item.subject === subject)) return notify('该学科已有同名课程。');
     const id = Demo.id();
-    state.projects.push({ id, name, subject, conversations: [], materials: [], attempts: [] });
+    const course = { id, name, subject, conversations: [], materials: [], attempts: [] };
+    const submitter = event.submitter || form.querySelector('[type="submit"]');
+    if (submitter) submitter.disabled = true;
+    try { await StudySync.saveCourse(course); }
+    catch (error) { return notify(error.message); }
+    finally { if (submitter) submitter.disabled = false; }
+    state.projects.push(course);
     switchProject(id);
   }
   if (form.id === 'pet-form') {

@@ -79,7 +79,7 @@ async function accessFile(id, file) {
 
 function save() {
   try {
-    localStorage.setItem(storageKey, JSON.stringify(state));
+    localStorage.setItem(storageKey, JSON.stringify(globalThis.StudySync?.keepLocal() || state));
   } catch {
     notify('浏览器存储空间已满，近期操作仅保留在当前页面。');
   }
@@ -264,6 +264,8 @@ function startChat() {
 }
 
 function pointsInScope() {
+  const graph = view.page === 'graph' && globalThis.StudySync?.graphFor(project());
+  if (graph) return graph.points;
   if (view.scope !== 'conversation' || !current()) return topics();
   const ids = new Set(current().messages.map(m => m.pointId).filter(Boolean));
   return topics().filter(pt => ids.has(pt.id));
@@ -1264,9 +1266,15 @@ function closeDialog() {
   if ($('#dialog').open) $('#dialog').close();
 }
 
-function showSource(id, number) {
+async function showSource(id, number) {
   const material = project().materials.find(item => item.id === id);
   if (!material) return;
+  if (material.serverOnly && !material.chunks.length) {
+    const course = project();
+    try { material.chunks = (await StudySync.lookupMaterial(course, material)).chunks; }
+    catch (error) { return notify(error.message); }
+    if (course !== project() || !course.materials.includes(material)) return;
+  }
   state.stats.citationsViewed = (state.stats.citationsViewed || 0) + 1;
   save();
   const chunk = material.chunks.find(item => item.no === Number(number)) || material.chunks[0];
@@ -1289,7 +1297,9 @@ async function openOriginal(id) {
   const material = project().materials.find(item => item.id === id);
   if (!material) return;
   try {
-    const file = files.get(id) || await accessFile(id);
+    const file = material.serverOnly ? await StudySync.original(project(), material)
+      : files.get(id) || await accessFile(id).catch(() => null)
+        || (material.remote ? await StudySync.original(project(), material) : null);
     if (!file) return notify('浏览器未缓存原件，请重新上传。');
     const url = URL.createObjectURL(material.kind === 'pdf' ? new Blob([file], { type: 'application/pdf' }) : file);
     const link = document.createElement('a');
@@ -1334,6 +1344,7 @@ function useMaterial(id) {
 
 function beginUpload() {
   uploadTarget = project().id;
+  closeDialog();
   $('#files').click();
 }
 
@@ -1344,6 +1355,7 @@ async function addFiles(selected, destination, viaPet = false) {
   parseCount++;
   StudyPet.setMood('thinking');
   closeDialog();
+  notify(StudyAPI.isRemote ? '正在上传并解析资料，请稍候…' : '正在解析资料，请稍候…');
 
   for (const file of selected) {
     const kind = file.name.split('.').pop()?.toLowerCase();
@@ -1365,6 +1377,7 @@ async function addFiles(selected, destination, viaPet = false) {
         size: file.size,
         pageCount,
         category: category || (StudyAPI.isRemote ? '待分类' : /习题|练习|试题|作业/.test(file.name) ? '习题' : kind === 'pptx' ? '课件' : '参考资料'),
+        remote: StudyAPI.isRemote,
         chunks: chunks.map((chunk, index) => ({ ...chunk, no: index + 1 })),
       };
       files.set(item.id, file);
@@ -1404,6 +1417,7 @@ async function addFiles(selected, destination, viaPet = false) {
   }
 
   if (results.length) notify(results.join('；'));
+  else if (lastAdded) notify('已添加资料。');
 }
 
 /* ---------- Streaming AI Q&A ---------- */
@@ -1891,7 +1905,7 @@ document.addEventListener('click', event => {
   if (event.target === $('#dialog')) closeDialog();
 });
 
-document.addEventListener('submit', event => {
+document.addEventListener('submit', async event => {
   const form = event.target;
   if (form.id === 'pet-inline-form') return; // Handled by StudyPet
   event.preventDefault();
@@ -1906,7 +1920,7 @@ document.addEventListener('submit', event => {
       return notify('该学科下已有同名课程。');
     }
     const id = Demo.id();
-    state.projects.push({
+    const course = {
       id,
       name,
       subject,
@@ -1917,7 +1931,13 @@ document.addEventListener('submit', event => {
       customPoints: [],
       customEdges: [],
       profileVersion: 1,
-    });
+    };
+    const submitter = event.submitter || form.querySelector('[type="submit"]');
+    if (submitter) submitter.disabled = true;
+    try { await StudySync.saveCourse(course); }
+    catch (error) { return notify(error.message); }
+    finally { if (submitter) submitter.disabled = false; }
+    state.projects.push(course);
     switchProject(id);
     StudyPet.say(`新课程《${name}》建好啦！把课件拖给我就能马上开始整理哦～`, { duration: 5000, nextMood: 'happy' });
   }

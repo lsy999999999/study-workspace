@@ -160,18 +160,32 @@
     });
   }
 
-  function study(resource) {
-    const selection = scope();
+  function study(resource, selection = scope()) {
     const title = messages[resource];
     const ui = panel(title, `<div class="page-actions">${button(`生成${title}`, 'refresh', 'data-study-generate', true)}
       <span class="subtle">${selection.conversation ? '当前对话' : '整个课程'}</span></div>`);
     const generate = ui.root.querySelector('[data-study-generate]');
     const load = method => execute(ui, generate, async () => {
-      const record = await StudyAPI.request(path(selection, resource), { method, timeoutMs: 45000 });
+      let record;
+      try {
+        record = await StudyAPI.request(path(selection, resource), { method, timeoutMs: 45000 });
+      } catch (error) {
+        if (resource === 'reviews' && ['profile_required', 'no_weak_points'].includes(error.code)) {
+          ui.results.innerHTML = button(error.code === 'profile_required' ? '打开学习档案' : '更新学习档案', 'book-open', 'data-study-profile');
+          ui.results.querySelector('[data-study-profile]').addEventListener('click', () => study('profiles', selection));
+        }
+        throw error;
+      }
       if (!record) { ui.results.textContent = `此范围暂无已保存的${title}。`; return; }
       if (resource === 'reviews') reviews(record, ui);
       else ui.results.innerHTML = resource === 'profiles' ? profiles(record) : graphs(record);
-      if (method === 'POST') globalThis.CourseExploration?.refresh();
+      if (method === 'POST') {
+        if (resource === 'graphs') {
+          const course = state.projects.find(item => item.id === selection.course);
+          if (course) StudySync.adoptGraph(course, selection.conversation, record);
+        }
+        globalThis.CourseExploration?.refresh();
+      }
     }, method === 'POST' ? `正在生成${title}…` : '正在读取…');
     generate.addEventListener('click', () => load('POST'));
     load('GET');
@@ -188,10 +202,18 @@
 
   function addControl(label, symbol, callback) {
     if (!StudyAPI.isRemote) return;
-    const header = document.querySelector('#workspace-content .page-heading');
+    const header = document.querySelector('#workspace-content :is(.page-heading, .atlas-hero)');
     if (!header || header.nextElementSibling?.querySelector('[data-study-open]')) return;
     header.insertAdjacentHTML('afterend', `<div class="page-actions">${button(label, symbol, 'data-study-open')}</div>`);
     header.nextElementSibling.querySelector('[data-study-open]').addEventListener('click', callback);
+    if (view.page === 'library') {
+      header.nextElementSibling.insertAdjacentHTML('beforeend', button('刷新资料', 'refresh', 'data-study-refresh'));
+      header.nextElementSibling.querySelector('[data-study-refresh]').addEventListener('click', event => {
+        const control = event.currentTarget;
+        control.disabled = true;
+        StudySync.refresh(true).finally(() => { control.disabled = false; });
+      });
+    }
   }
 
   const controls = {
@@ -203,10 +225,17 @@
   };
   const originalRender = render;
   render = function (...args) {
+    StudySync.resetAccount();
     originalRender(...args);
     if (controls[view.page]) addControl(...controls[view.page]);
+    StudySync.refresh();
   };
   if (controls[view.page]) addControl(...controls[view.page]);
+  StudySync.refresh();
+  window.addEventListener('focus', () => StudySync.refresh(true));
+  document.querySelector('#dialog').addEventListener('close', () => {
+    if (view.page === 'graph' && StudySync.graphFor(project())) render();
+  });
   const originalSearch = actions.search;
   actions.search = (...args) => StudyAPI.isRemote ? history() : originalSearch(...args);
   const originalPractice = actions.practice;

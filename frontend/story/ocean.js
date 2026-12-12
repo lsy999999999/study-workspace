@@ -103,7 +103,7 @@ function atlasChart(groups,active){
 renderGraph=function(){
  const all=pointsInScope(), stats=Ocean.stats();
  const chosen=all.find(p=>p.id===view.point)||all.find(p=>p.id===Ocean.boat())||all[0];
- if(chosen&&!view.point)view.point=chosen.id;
+ if(chosen&&view.point!==chosen.id)view.point=chosen.id;
  const filtered=all.filter(p=>(!Ocean.ui.chapter||p.chapter===Ocean.ui.chapter)&&(!Ocean.ui.query||p.name.toLowerCase().includes(Ocean.ui.query.toLowerCase()))&&(Ocean.ui.weather==='all'||(Ocean.ui.weather==='fog'&&Ocean.status(p).fog)||(Ocean.ui.weather==='storm'&&Ocean.status(p).storm)));
  const groups=Ocean.groups(filtered);
  $('#workspace-content').innerHTML=`<div class="page-scroll"><div class="page-inner ocean-page"><section class="atlas-hero"><div><span class="voyage-eyebrow">THE LEARNING OCEAN / 知识海图</span><h1>学海无涯，向未知出发。</h1><p>每一次理解，都让眼前的迷雾散去。</p></div><div class="hero-coordinate">${icon('compass')}<span>你的知识版图<br><b>${stats.exploration}% 已探索</b></span></div></section><div class="atlas-coursebar"><div class="course-tabs">${state.projects.map(c=>`<button class="sea-course ${c.id===project().id?'active':''}" data-action="sea-course" data-id="${safe(c.id)}">${icon('waves')}${safe(c.name)}</button>`).join('')}</div><button class="outline-button rank-trigger" data-action="leaderboard">${icon('trophy')}课程探索榜</button></div><div class="atlas-metrics"><span><b>${stats.groups}</b> 个章节群岛</span><span><b>${stats.total}</b> 座知识岛屿</span><span><b>${stats.known}</b> 座已探索</span><span class="${stats.storms?'storm-count':''}"><b>${stats.storms}</b> 处风暴预警</span><button class="text-button" data-action="upload" data-drop>${icon('upload')}上传航海资料</button></div>
@@ -111,6 +111,10 @@ renderGraph=function(){
  <div class="atlas-legend">${KnowledgeAtlas.legend()}</div><p class="atlas-timeline">${icon('compass')}<span>一日航序 · <strong>${Ocean.groups(all).map(group=>safe(group.name)).join(' → ')}</strong></span></p><p class="prototype-footnote">试航版 · 示例知识点带有初始掌握度；练习与上传记录保存在本机。新增资料先以文本片段成岛，模型提取与难度评定待连接服务；待评估岛屿采用统一大小。</p></div></div>`;
  $('#island-search')?.addEventListener('input',e=>{const pos=e.target.selectionStart;Ocean.ui.query=e.target.value;renderGraph();const input=$('#island-search');input.focus();input.setSelectionRange(pos,pos);});
  $('#chapter-filter')?.addEventListener('change',e=>{Ocean.ui.chapter=e.target.value;renderGraph();});
+ const graphNote = $('#workspace-content .prototype-footnote');
+ if (graphNote && StudyAPI.isRemote) graphNote.textContent = globalThis.StudySync?.graphFor(project())
+   ? '当前海图来自数据库知识图谱，依赖关系按模型分析结果显示。'
+   : '此范围还没有已生成的数据库图谱。资料线索会独立显示。';
  renderInspector();
 };
 

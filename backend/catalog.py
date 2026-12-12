@@ -49,7 +49,7 @@ def list_materials(conn, owner, project_key=None, tag=None, category=None, selec
                sp.project_name AS "projectName", tm.material_name AS name, tm.file_format AS format,
                tm.material_category AS category, tm.classification_source AS "categorySource",
                tm.classification_confirmed AS "categoryConfirmed", tm.classification_confidence AS confidence,
-               tm.page_count AS "pageCount", tm.uploaded_at AS "uploadedAt",
+               tm.page_count AS "pageCount", tm.uploaded_at AS "uploadedAt", tm.file_size_bytes AS size,
                ARRAY(SELECT mt.display_name FROM cluedesk.material_tag mt
                      WHERE mt.material_id = tm.material_id ORDER BY mt.normalized_name) AS tags
         FROM teaching_material tm JOIN study_project sp USING (project_id)

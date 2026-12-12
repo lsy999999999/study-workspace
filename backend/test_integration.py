@@ -53,6 +53,7 @@ class IntegrationTest(unittest.TestCase):
         self.app.state.models.client = provider
         self.model_failure = False
         self.model_calls = []
+        self.answer_sources = []
         self.completions = []
 
     def set_models(self):
@@ -127,6 +128,7 @@ class IntegrationTest(unittest.TestCase):
         if structured is not None:
             return httpx.Response(200, json={"choices": [{"message": {"content": json.dumps(structured)}}]})
         sources = supplied["sources"]
+        self.answer_sources = sources
         body = "答案见 [[1]]，再次引用 [[1]]。[[99]]" if sources else "当前课程暂无相关资料。"
         return httpx.Response(200, json={"choices": [{"message": {"content": body}}]})
 
@@ -188,7 +190,7 @@ class IntegrationTest(unittest.TestCase):
             ).fetchall()
         self.assertEqual(len(rows), 2)
         self.assertEqual(rows[0][1:], (EMBEDDING_MODEL, 1024))
-        self.assertEqual((self.file_root / rows[0][0]).read_text(), normalized)
+        self.assertEqual((self.file_root / rows[0][0]).read_text(encoding="utf-8"), normalized)
 
     def test_auth_cors_isolation_and_provider_retry(self):
         self.set_models()
@@ -382,3 +384,30 @@ class IntegrationTest(unittest.TestCase):
         ranking = self.client.get("/api/v1/projects/exploration", headers=auth)
         self.assertEqual(ranking.status_code, 200, ranking.text)
         self.assertEqual([(i["known"], i["attempts"]) for i in ranking.json()["items"] if i["projectId"] == "db"], [(1, 1)])
+
+    def test_compound_question_covers_terms_outside_global_top_six(self):
+        self.set_models()
+        for index in range(7):
+            self.assertEqual(self.upload(f"关系的性质 {index}".encode(), material=f"decoy-{index}").status_code, 200)
+        for label in ("候选码", "外码", "超码"):
+            self.assertEqual(self.upload(f"定义：{label}。".encode(), material=f"term-{len(self.model_calls)}").status_code, 200)
+        self.assertEqual(self.upload("隔离课程的外码定义".encode(), project="other").status_code, 200)
+        response = self.answer(question="请解释候选码、外码和超码的区别")
+        self.assertEqual(response.status_code, 200, response.text)
+        found = {source["text"] for source in self.answer_sources}
+        self.assertTrue({"定义：候选码。", "定义：外码。", "定义：超码。"} <= found)
+        self.assertNotIn("隔离课程的外码定义", found)
+
+    def test_saved_project_and_uploaded_details_are_account_scoped(self):
+        self.set_models()
+        course = {"name": "同步课程", "subject": "数据库"}
+        owner = self.auth()
+        self.assertEqual(self.client.put("/api/v1/projects/synced", json=course, headers=owner).status_code, 200)
+        self.assertEqual(self.client.get("/api/v1/projects", headers=owner).json()["items"][0]["name"], course["name"])
+        self.assertEqual(self.client.get("/api/v1/projects", headers=self.auth(1)).json()["items"], [])
+        self.assertEqual(self.upload(b"Remote notes", project="synced").status_code, 200)
+        entry = "/api/v1/projects/synced/materials/z-first"
+        self.assertEqual(self.client.get(entry, headers=owner).json()["chunks"][0]["text"], "Remote notes")
+        self.assertEqual(self.client.get(entry, headers=self.auth(1)).status_code, 404)
+        review = self.client.post("/api/v1/projects/synced/reviews", headers=owner)
+        self.assertEqual((review.status_code, review.json()["detail"]["code"]), (409, "profile_required"))

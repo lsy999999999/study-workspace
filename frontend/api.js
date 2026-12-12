@@ -54,13 +54,17 @@ const StudyAPI = (() => {
   async function request(path, { method = 'POST', body, json = true, timeoutMs = 45000 } = {}) {
     const base = getBase();
     if (!base) throw new Error('当前处于离线模式，未配置后端 API 地址');
-    const response = await fetch(base + path, {
+    let response;
+    try { response = await fetch(base + path, {
       method,
       credentials: 'same-origin',
       headers: buildHeaders(json),
       body: body === undefined ? undefined : (json ? JSON.stringify(body) : body),
       signal: AbortSignal.timeout(timeoutMs),
-    });
+    }); } catch (cause) {
+      throw new Error(cause.name === 'TimeoutError' ? '等待服务超时，请检查后端和模型是否已启动后重试。'
+        : '连接不到学习服务，请检查后端是否已启动。', { cause });
+    }
     if (!response.ok) {
       const hints = {
         401: '登录凭证已失效，请在个人空间更新 ClueDesk Token。',
@@ -72,7 +76,11 @@ const StudyAPI = (() => {
       };
       let detail;
       try { detail = (await response.json()).detail; } catch {}
-      throw new Error(hints[response.status] || (typeof detail === 'string' ? detail : `请求失败（HTTP ${response.status}）`));
+      const message = typeof detail === 'string' ? detail : detail?.message;
+      const error = new Error((response.status === 401 ? hints[401] : message) || hints[response.status] || `请求失败（HTTP ${response.status}）`);
+      error.code = detail?.code;
+      error.status = response.status;
+      throw error;
     }
     if (response.status === 204) return null;
     return response.json();
